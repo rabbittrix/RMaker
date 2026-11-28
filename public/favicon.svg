@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="neon" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#00f3ff"/>
+      <stop offset="1" stop-color="#bc13fe"/>
+    </linearGradient>
+    <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="2.5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="#07070c"/>
+  <g filter="url(#glow)" fill="none" stroke="url(#neon)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M42 94 V34"/>
+    <path d="M42 34 H64 a18 18 0 0 1 0 36 H42"/>
+    <path d="M58 70 L88 94"/>
+  </g>
+  <g transform="translate(61 52)" filter="url(#glow)" fill="none" stroke="url(#neon)" stroke-width="3.5" stroke-linecap="round">
+    <circle r="7.5"/><circle r="3"/>
+    <line y1="-7.5" y2="-12"/>
+    <line y1="-7.5" y2="-12" transform="rotate(90)"/>
+    <line y1="-7.5" y2="-12" transform="rotate(180)"/>
+    <line y1="-7.5" y2="-12" transform="rotate(270)"/>
+  </g>
+  <g fill="url(#neon)" filter="url(#glow)">
+    <circle cx="42" cy="34" r="4.5"/>
+    <circle cx="42" cy="94" r="4.5"/>
+    <circle cx="88" cy="94" r="4.5"/>
+  </g>
+</svg>

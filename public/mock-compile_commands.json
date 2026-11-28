@@ -1,0 +1,570 @@
+[
+  {
+    "directory": "J:/RMake/example/mock-project",
+    "file": "src/main.cpp",
+    "command": "clang++ -std=c++17 -O2 -fstack-protector-all -D_FORTIFY_SOURCE=2 -fPIE -Iinclude -c src/main.cpp -o build/src_main.cpp.o",
+    "arguments": [
+      "clang++",
+      "-std=c++17",
+      "-O2",
+      "-fstack-protector-all",
+      "-D_FORTIFY_SOURCE=2",
+      "-fPIE",
+      "-Iinclude",
+      "-c",
+      "src/main.cpp",
+      "-o",
+      "build/src_main.cpp.o"
+    ]
+  },
+  {
+    "directory": "J:/RMake/example/mock-project",
+    "file": "src/app.cpp",
+    "command": "clang++ -std=c++17 -O2 -fstack-protector-all -D_FORTIFY_SOURCE=2 -fPIE -Iinclude -c src/app.cpp -o build/src_app.cpp.o",
+    "arguments": [
+      "clang++",
+      "-std=c++17",
+      "-O2",
+      "-fstack-protector-all",
+      "-D_FORTIFY_SOURCE=2",
+      "-fPIE",
+      "-Iinclude",
+      "-c",
+      "src/app.cpp",
+      "-o",
+      "build/src_app.cpp.o"
+    ]
+  },
+  {
+    "directory": "J:/RMake/example/mock-project",
+    "file": "src/util.cpp",
+    "command": "clang++ -std=c++17 -O0 -fno-stack-protector -DDEBUG -Iinclude -c src/util.cpp -o build/src_util.cpp.o",
+    "arguments": [
+      "clang++",
+      "-std=c++17",
+      "-O0",
+      "-fno-stack-protector",
+      "-DDEBUG",
+      "-Iinclude",
+      "-c",
+      "src/util.cpp",
+      "-o",
+      "build/src_util.cpp.o"
+    ]
+  },
+  {
+    "directory": "J:/RMake/example/mock-project",
+    "file": "src/parser.cpp",
+    "command": "clang++ -std=c++17 -O2 -fstack-protector-all -D_FORTIFY_SOURCE=2 -Iinclude -Isrc -c src/parser.cpp -o build/src_parser.cpp.o",
+    "arguments": [
+      "clang++",
+      "-std=c++17",
+      "-O2",
+      "-fstack-protector-all",
+      "-D_FORTIFY_SOURCE=2",
+      "-Iinclude",
+      "-Isrc",
+      "-c",
+      "src/parser.cpp",
+      "-o",
+      "build/src_parser.cpp.o"
+    ]
+  },
+  {
+    "directory": "J:/RMake/example/mock-project",
+    "file": "src/network.cpp",
+    "command": "clang++ -std=c++17 -O2 -fstack-protector-all -D_FORTIFY_SOURCE=2 -fPIE -Iinclude -c src/network.cpp -o build/src_network.cpp.o",
+    "arguments": [
+      "clang++",
+      "-std=c++17",
+      "-O2",
+      "-fstack-protector-all",
+      "-D_FORTIFY_SOURCE=2",
+      "-fPIE",
+      "-Iinclude",
+      "-c",
+      "src/network.cpp",
+      "-o",
+      "build/src_network.cpp.o"
+    ]
+  },
+  {
+    "directory": "J:/RMake/example/mock-project",
+    "file": "src/crypto.cpp",
+    "command": "clang++ -std=c++17 -O2 -fstack-protector-all -D_FORTIFY_SOURCE=2 -fPIE -Iinclude -I/usr/local/openssl/include -c src/crypto.cpp -o build/src_crypto.cpp.o",
+    "arguments": [
+      "clang++",
+      "-std=c++17",
+      "-O2",
+      "-fstack-protector-all",
+      "-D_FORTIFY_SOURCE=2",
+      "-fPIE",
+      "-Iinclude",
+      "-I/usr/local/openssl/include",
+      "-c",
+      "src/crypto.cpp",
+      "-o",
+      "build/src_crypto.cpp.o"
+    ]
+  },
+  {
+    "directory": "J:/RMake/example/mock-project",
+    "file": "src/config.cpp",
+    "command": "clang++ -std=c++17 -O2 -fstack-protector-all -D_FORTIFY_SOURCE=2 -Iinclude -c src/config.cpp -o build/src_config.cpp.o",
+    "arguments": [
+      "clang++",
+      "-std=c++17",
+      "-O2",
+      "-fstack-protector-all",
+      "-D_FORTIFY_SOURCE=2",
+      "-Iinclude",
+      "-c",
+      "src/config.cpp",
+      "-o",
+      "build/src_config.cpp.o"
+    ]
+  },
+  {
+    "directory": "J:/RMake/example/mock-project",
+    "file": "src/logger.cpp",
+    "command": "clang++ -std=c++17 -O2 -fstack-protector-all -D_FORTIFY_SOURCE=2 -Iinclude -c src/logger.cpp -o build/src_logger.cpp.o",
+    "arguments": [
+      "clang++",
+      "-std=c++17",
+      "-O2",
+      "-fstack-protector-all",
+      "-D_FORTIFY_SOURCE=2",
+      "-Iinclude",
+      "-c",
+      "src/logger.cpp",
+      "-o",
+      "build/src_logger.cpp.o"
+    ]
+  },
+  {
+    "directory": "J:/RMake/example/mock-project",
+    "file": "src/database.cpp",
+    "command": "clang++ -std=c++17 -O2 -fstack-protector-all -D_FORTIFY_SOURCE=2 -fPIE -Iinclude -I/usr/local/pg/include -c src/database.cpp -o build/src_database.cpp.o",
+    "arguments": [
+      "clang++",
+      "-std=c++17",
+      "-O2",
+      "-fstack-protector-all",
+      "-D_FORTIFY_SOURCE=2",
+      "-fPIE",
+      "-Iinclude",
+      "-I/usr/local/pg/include",
+      "-c",
+      "src/database.cpp",
+      "-o",
+      "build/src_database.cpp.o"
+    ]
+  },
+  {
+    "directory": "J:/RMake/example/mock-project",
+    "file": "src/cache.cpp",
+    "command": "clang++ -std=c++17 -O2 -fstack-protector-all -D_FORTIFY_SOURCE=2 -Iinclude -c src/cache.cpp -o build/src_cache.cpp.o",
+    "arguments": [
+      "clang++",
+      "-std=c++17",
+      "-O2",
+      "-fstack-protector-all",
+      "-D_FORTIFY_SOURCE=2",
+      "-Iinclude",
+      "-c",
+      "src/cache.cpp",
+      "-o",
+      "build/src_cache.cpp.o"
+    ]
+  },
+  {
+    "directory": "J:/RMake/example/mock-project",
+    "file": "src/auth.cpp",
+    "command": "clang++ -std=c++17 -O2 -fstack-protector-all -D_FORTIFY_SOURCE=2 -fPIE -Iinclude -c src/auth.cpp -o build/src_auth.cpp.o",
+    "arguments": [
+      "clang++",
+      "-std=c++17",
+      "-O2",
+      "-fstack-protector-all",
+      "-D_FORTIFY_SOURCE=2",
+      "-fPIE",
+      "-Iinclude",
+      "-c",
+      "src/auth.cpp",
+      "-o",
+      "build/src_auth.cpp.o"
+    ]
+  },
+  {
+    "directory": "J:/RMake/example/mock-project",
+    "file": "src/middleware.cpp",
+    "command": "clang++ -std=c++17 -O2 -fstack-protector-all -D_FORTIFY_SOURCE=2 -Iinclude -c src/middleware.cpp -o build/src_middleware.cpp.o",
+    "arguments": [
+      "clang++",
+      "-std=c++17",
+      "-O2",
+      "-fstack-protector-all",
+      "-D_FORTIFY_SOURCE=2",
+      "-Iinclude",
+      "-c",
+      "src/middleware.cpp",
+      "-o",
+      "build/src_middleware.cpp.o"
+    ]
+  },
+  {
+    "directory": "J:/RMake/example/mock-project",
+    "file": "src/router.cpp",
+    "command": "clang++ -std=c++17 -O2 -fstack-protector-all -D_FORTIFY_SOURCE=2 -Iinclude -c src/router.cpp -o build/src_router.cpp.o",
+    "arguments": [
+      "clang++",
+      "-std=c++17",
+      "-O2",
+      "-fstack-protector-all",
+      "-D_FORTIFY_SOURCE=2",
+      "-Iinclude",
+      "-c",
+      "src/router.cpp",
+      "-o",
+      "build/src_router.cpp.o"
+    ]
+  },
+  {
+    "directory": "J:/RMake/example/mock-project",
+    "file": "src/handler.cpp",
+    "command": "clang++ -std=c++17 -O2 -fstack-protector-all -D_FORTIFY_SOURCE=2 -Iinclude -c src/handler.cpp -o build/src_handler.cpp.o",
+    "arguments": [
+      "clang++",
+      "-std=c++17",
+      "-O2",
+      "-fstack-protector-all",
+      "-D_FORTIFY_SOURCE=2",
+      "-Iinclude",
+      "-c",
+      "src/handler.cpp",
+      "-o",
+      "build/src_handler.cpp.o"
+    ]
+  },
+  {
+    "directory": "J:/RMake/example/mock-project",
+    "file": "src/validator.cpp",
+    "command": "clang++ -std=c++17 -O2 -fstack-protector-all -D_FORTIFY_SOURCE=2 -Iinclude -c src/validator.cpp -o build/src_validator.cpp.o",
+    "arguments": [
+      "clang++",
+      "-std=c++17",
+      "-O2",
+      "-fstack-protector-all",
+      "-D_FORTIFY_SOURCE=2",
+      "-Iinclude",
+      "-c",
+      "src/validator.cpp",
+      "-o",
+      "build/src_validator.cpp.o"
+    ]
+  },
+  {
+    "directory": "J:/RMake/example/mock-project",
+    "file": "src/serializer.cpp",
+    "command": "clang++ -std=c++17 -O2 -fstack-protector-all -D_FORTIFY_SOURCE=2 -Iinclude -c src/serializer.cpp -o build/src_serializer.cpp.o",
+    "arguments": [
+      "clang++",
+      "-std=c++17",
+      "-O2",
+      "-fstack-protector-all",
+      "-D_FORTIFY_SOURCE=2",
+      "-Iinclude",
+      "-c",
+      "src/serializer.cpp",
+      "-o",
+      "build/src_serializer.cpp.o"
+    ]
+  },
+  {
+    "directory": "J:/RMake/example/mock-project",
+    "file": "src/compressor.cpp",
+    "command": "clang++ -std=c++17 -O2 -fstack-protector-all -D_FORTIFY_SOURCE=2 -Iinclude -I/usr/local/zlib/include -c src/compressor.cpp -o build/src_compressor.cpp.o",
+    "arguments": [
+      "clang++",
+      "-std=c++17",
+      "-O2",
+      "-fstack-protector-all",
+      "-D_FORTIFY_SOURCE=2",
+      "-Iinclude",
+      "-I/usr/local/zlib/include",
+      "-c",
+      "src/compressor.cpp",
+      "-o",
+      "build/src_compressor.cpp.o"
+    ]
+  },
+  {
+    "directory": "J:/RMake/example/mock-project",
+    "file": "src/worker.cpp",
+    "command": "clang++ -std=c++17 -O2 -fstack-protector-all -D_FORTIFY_SOURCE=2 -pthread -Iinclude -c src/worker.cpp -o build/src_worker.cpp.o",
+    "arguments": [
+      "clang++",
+      "-std=c++17",
+      "-O2",
+      "-fstack-protector-all",
+      "-D_FORTIFY_SOURCE=2",
+      "-pthread",
+      "-Iinclude",
+      "-c",
+      "src/worker.cpp",
+      "-o",
+      "build/src_worker.cpp.o"
+    ]
+  },
+  {
+    "directory": "J:/RMake/example/mock-project",
+    "file": "src/pool.cpp",
+    "command": "clang++ -std=c++17 -O2 -fstack-protector-all -D_FORTIFY_SOURCE=2 -pthread -Iinclude -c src/pool.cpp -o build/src_pool.cpp.o",
+    "arguments": [
+      "clang++",
+      "-std=c++17",
+      "-O2",
+      "-fstack-protector-all",
+      "-D_FORTIFY_SOURCE=2",
+      "-pthread",
+      "-Iinclude",
+      "-c",
+      "src/pool.cpp",
+      "-o",
+      "build/src_pool.cpp.o"
+    ]
+  },
+  {
+    "directory": "J:/RMake/example/mock-project",
+    "file": "src/queue.cpp",
+    "command": "clang++ -std=c++17 -O2 -fstack-protector-all -D_FORTIFY_SOURCE=2 -Iinclude -c src/queue.cpp -o build/src_queue.cpp.o",
+    "arguments": [
+      "clang++",
+      "-std=c++17",
+      "-O2",
+      "-fstack-protector-all",
+      "-D_FORTIFY_SOURCE=2",
+      "-Iinclude",
+      "-c",
+      "src/queue.cpp",
+      "-o",
+      "build/src_queue.cpp.o"
+    ]
+  },
+  {
+    "directory": "J:/RMake/example/mock-project",
+    "file": "src/scheduler.cpp",
+    "command": "clang++ -std=c++17 -O2 -fstack-protector-all -D_FORTIFY_SOURCE=2 -Iinclude -c src/scheduler.cpp -o build/src_scheduler.cpp.o",
+    "arguments": [
+      "clang++",
+      "-std=c++17",
+      "-O2",
+      "-fstack-protector-all",
+      "-D_FORTIFY_SOURCE=2",
+      "-Iinclude",
+      "-c",
+      "src/scheduler.cpp",
+      "-o",
+      "build/src_scheduler.cpp.o"
+    ]
+  },
+  {
+    "directory": "J:/RMake/example/mock-project",
+    "file": "src/monitor.cpp",
+    "command": "clang++ -std=c++17 -O2 -fstack-protector-all -D_FORTIFY_SOURCE=2 -Iinclude -c src/monitor.cpp -o build/src_monitor.cpp.o",
+    "arguments": [
+      "clang++",
+      "-std=c++17",
+      "-O2",
+      "-fstack-protector-all",
+      "-D_FORTIFY_SOURCE=2",
+      "-Iinclude",
+      "-c",
+      "src/monitor.cpp",
+      "-o",
+      "build/src_monitor.cpp.o"
+    ]
+  },
+  {
+    "directory": "J:/RMake/example/mock-project",
+    "file": "src/metrics.cpp",
+    "command": "clang++ -std=c++17 -O2 -fstack-protector-all -D_FORTIFY_SOURCE=2 -Iinclude -c src/metrics.cpp -o build/src_metrics.cpp.o",
+    "arguments": [
+      "clang++",
+      "-std=c++17",
+      "-O2",
+      "-fstack-protector-all",
+      "-D_FORTIFY_SOURCE=2",
+      "-Iinclude",
+      "-c",
+      "src/metrics.cpp",
+      "-o",
+      "build/src_metrics.cpp.o"
+    ]
+  },
+  {
+    "directory": "J:/RMake/example/mock-project",
+    "file": "include/config.hpp",
+    "command": "clang++ -std=c++17 -O2 -fstack-protector-all -D_FORTIFY_SOURCE=2 -Iinclude -x c++-header -c include/config.hpp -o build/include_config.hpp.o",
+    "arguments": [
+      "clang++",
+      "-std=c++17",
+      "-O2",
+      "-fstack-protector-all",
+      "-D_FORTIFY_SOURCE=2",
+      "-Iinclude",
+      "-x",
+      "c++-header",
+      "-c",
+      "include/config.hpp",
+      "-o",
+      "build/include_config.hpp.o"
+    ]
+  },
+  {
+    "directory": "J:/RMake/example/mock-project",
+    "file": "include/types.hpp",
+    "command": "clang++ -std=c++17 -O2 -fstack-protector-all -D_FORTIFY_SOURCE=2 -Iinclude -x c++-header -c include/types.hpp -o build/include_types.hpp.o",
+    "arguments": [
+      "clang++",
+      "-std=c++17",
+      "-O2",
+      "-fstack-protector-all",
+      "-D_FORTIFY_SOURCE=2",
+      "-Iinclude",
+      "-x",
+      "c++-header",
+      "-c",
+      "include/types.hpp",
+      "-o",
+      "build/include_types.hpp.o"
+    ]
+  },
+  {
+    "directory": "J:/RMake/example/mock-project",
+    "file": "include/errors.hpp",
+    "command": "clang++ -std=c++17 -O2 -fstack-protector-all -D_FORTIFY_SOURCE=2 -Iinclude -x c++-header -c include/errors.hpp -o build/include_errors.hpp.o",
+    "arguments": [
+      "clang++",
+      "-std=c++17",
+      "-O2",
+      "-fstack-protector-all",
+      "-D_FORTIFY_SOURCE=2",
+      "-Iinclude",
+      "-x",
+      "c++-header",
+      "-c",
+      "include/errors.hpp",
+      "-o",
+      "build/include_errors.hpp.o"
+    ]
+  },
+  {
+    "directory": "J:/RMake/example/mock-project",
+    "file": "include/utils.hpp",
+    "command": "clang++ -std=c++17 -O2 -fstack-protector-all -D_FORTIFY_SOURCE=2 -Iinclude -x c++-header -c include/utils.hpp -o build/include_utils.hpp.o",
+    "arguments": [
+      "clang++",
+      "-std=c++17",
+      "-O2",
+      "-fstack-protector-all",
+      "-D_FORTIFY_SOURCE=2",
+      "-Iinclude",
+      "-x",
+      "c++-header",
+      "-c",
+      "include/utils.hpp",
+      "-o",
+      "build/include_utils.hpp.o"
+    ]
+  },
+  {
+    "directory": "J:/RMake/example/mock-project",
+    "file": "include/network.hpp",
+    "command": "clang++ -std=c++17 -O2 -fstack-protector-all -D_FORTIFY_SOURCE=2 -Iinclude -x c++-header -c include/network.hpp -o build/include_network.hpp.o",
+    "arguments": [
+      "clang++",
+      "-std=c++17",
+      "-O2",
+      "-fstack-protector-all",
+      "-D_FORTIFY_SOURCE=2",
+      "-Iinclude",
+      "-x",
+      "c++-header",
+      "-c",
+      "include/network.hpp",
+      "-o",
+      "build/include_network.hpp.o"
+    ]
+  },
+  {
+    "directory": "J:/RMake/example/mock-project",
+    "file": "src/legacy.c",
+    "command": "gcc -std=c99 -O0 -fno-stack-protector -DLEGACY_MODE -Iinclude -c src/legacy.c -o build/src_legacy.c.o",
+    "arguments": [
+      "gcc",
+      "-std=c99",
+      "-O0",
+      "-fno-stack-protector",
+      "-DLEGACY_MODE",
+      "-Iinclude",
+      "-c",
+      "src/legacy.c",
+      "-o",
+      "build/src_legacy.c.o"
+    ]
+  },
+  {
+    "directory": "J:/RMake/example/mock-project",
+    "file": "src/bindings.c",
+    "command": "gcc -std=c99 -O2 -fstack-protector-all -D_FORTIFY_SOURCE=2 -fPIE -Iinclude -I/usr/local/ffi/include -c src/bindings.c -o build/src_bindings.c.o",
+    "arguments": [
+      "gcc",
+      "-std=c99",
+      "-O2",
+      "-fstack-protector-all",
+      "-D_FORTIFY_SOURCE=2",
+      "-fPIE",
+      "-Iinclude",
+      "-I/usr/local/ffi/include",
+      "-c",
+      "src/bindings.c",
+      "-o",
+      "build/src_bindings.c.o"
+    ]
+  },
+  {
+    "directory": "J:/RMake/example/mock-project",
+    "file": "src/lib.rs",
+    "command": "rustc --edition 2021 -C opt-level=2 -C debuginfo=0 -c src/lib.rs -o build/src_lib.rs.o",
+    "arguments": [
+      "rustc",
+      "--edition",
+      "2021",
+      "-C",
+      "opt-level=2",
+      "-C",
+      "debuginfo=0",
+      "-c",
+      "src/lib.rs",
+      "-o",
+      "build/src_lib.rs.o"
+    ]
+  },
+  {
+    "directory": "J:/RMake/example/mock-project",
+    "file": "src/bin/rmake_cli.rs",
+    "command": "rustc --edition 2021 -C opt-level=2 -c src/bin/rmake_cli.rs -o build/src_bin_rmake_cli.rs.o",
+    "arguments": [
+      "rustc",
+      "--edition",
+      "2021",
+      "-C",
+      "opt-level=2",
+      "-c",
+      "src/bin/rmake_cli.rs",
+      "-o",
+      "build/src_bin_rmake_cli.rs.o"
+    ]
+  }
+]

@@ -1,0 +1,55 @@
+@import "tailwindcss";
+
+@theme {
+  --color-neon-cyan: #00f3ff;
+  --color-neon-purple: #bc13fe;
+  --color-surface: #0a0e17;
+  --color-surface-elevated: #121826;
+  --color-surface-border: #1e293b;
+  --font-sans: "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+:root {
+  color-scheme: dark;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--color-surface);
+  color: #e2e8f0;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+.glow-cyan {
+  box-shadow: 0 0 20px rgba(0, 243, 255, 0.35), inset 0 0 12px rgba(0, 243, 255, 0.08);
+}
+
+.glow-purple {
+  box-shadow: 0 0 20px rgba(188, 19, 254, 0.35), inset 0 0 12px rgba(188, 19, 254, 0.08);
+}
+
+.text-glow-cyan {
+  text-shadow: 0 0 12px rgba(0, 243, 255, 0.6);
+}
+
+.react-flow__node {
+  font-size: 12px;
+}
+
+.splash-glow-pulse {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(0, 243, 255, 0.08) 0%,
+    rgba(7, 7, 12, 0.95) 70%
+  );
+}
+
+.neon-node-selected {
+  outline: 1px solid rgba(188, 19, 254, 0.5);
+}
