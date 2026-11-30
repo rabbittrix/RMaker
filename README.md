@@ -1,8 +1,10 @@
+<p align="center">
+  <img src="./assets/rmake-banner.svg" alt="RMake Banner" width="100%">
+</p>
+
 <div align="center">
 
 <br/>
-
-![RMake](./assets/rmake-banner.svg)
 
 # ⚡ RMake
 
@@ -14,12 +16,7 @@ fingerprinting — things CMake rarely surfaces, made visible in one place.
 
 **Author:** Roberto de Souza · [rabbittrix@hotmail.com](mailto:rabbittrix@hotmail.com)
 
-[![License](https://img.shields.io/badge/License-Apache%202.0%20(Restricted)-bc13fe?style=for-the-badge)](./LICENSE)
-[![Rust](https://img.shields.io/badge/Rust-1.75%2B-00f3ff?style=for-the-badge&logo=rust&logoColor=white)](https://www.rust-lang.org/)
-[![Tauri](https://img.shields.io/badge/Tauri-2.x-00f3ff?style=for-the-badge&logo=tauri&logoColor=white)](https://tauri.app/)
-[![React](https://img.shields.io/badge/React-TypeScript-61dafb?style=for-the-badge&logo=react&logoColor=white)](https://react.dev/)
-[![Status](https://img.shields.io/badge/Status-MVP-green?style=for-the-badge)](#-roadmap)
-[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-gray?style=for-the-badge)](https://tauri.app/)
+[![License](https://img.shields.io/badge/License-Apache%202.0%20(Restricted)-bc13fe?style=for-the-badge)](./LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.75%2B-00f3ff?style=for-the-badge&logo=rust&logoColor=white)](https://www.rust-lang.org/) [![Tauri](https://img.shields.io/badge/Tauri-2.x-00f3ff?style=for-the-badge&logo=tauri&logoColor=white)](https://tauri.app/) [![React](https://img.shields.io/badge/React-TypeScript-61dafb?style=for-the-badge&logo=react&logoColor=white)](https://react.dev/) [![Status](https://img.shields.io/badge/Status-MVP-green?style=for-the-badge)](#-roadmap) [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-gray?style=for-the-badge)](https://tauri.app/)
 
 <br/>
 
@@ -298,10 +295,35 @@ Replace `feature/your-idea` with a short slug (e.g. `feature/include-analyzer-fi
 
 ---
 
-## 📄 License
+## 📜 License
 
-Licensed under the **Apache License, Version 2.0** — see [LICENSE](./LICENSE).
+Licensed under the **Apache License, Version 2.0**.
 
-Additional commercial terms: [NOTICE](./NOTICE).
+> **Restriction:** While the codebase is provided under Apache 2.0 for **educational, personal, and open-source community** use, any **commercial deployment**, **enterprise integration**, or **alteration for proprietary systems** requires **explicit written authorization** from the author.
+
+See [LICENSE](./LICENSE) and [NOTICE](./NOTICE) for full terms.
+
+**Enterprise licensing & sponsorship:** [rabbittrix@hotmail.com](mailto:rabbittrix@hotmail.com)
+
+---
+
+## 👤 Author
+
+**Roberto de Souza**  
+📧 [rabbittrix@hotmail.com](mailto:rabbittrix@hotmail.com)
+
+Breaking the “CMake as IDE” barrier, one build at a time. 🇵🇹
+
+---
+
+<div align="center">
+
+Built with Rust 🦀 · Tauri 🐉 · React ⚛️ · and ❤️
+
+*Made possible because somebody got tired of `cmake --build .` being a black box.*
+
+<br/>
 
 Copyright © 2026 Roberto de Souza
+
+</div>

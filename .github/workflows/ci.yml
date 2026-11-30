@@ -1,0 +1,76 @@
+# RMake — compliance, frontend, and Rust checks for every push/PR.
+name: CI
+
+on:
+  push:
+    branches: [main, master, "feature/**"]
+  pull_request:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  project-compliance:
+    name: LICENSE · NOTICE · Banner · README
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Root LICENSE and NOTICE
+        run: |
+          test -f LICENSE || (echo "Missing LICENSE at repo root" && exit 1)
+          test -f NOTICE || (echo "Missing NOTICE at repo root" && exit 1)
+          grep -q "Apache License" LICENSE || (echo "LICENSE must reference Apache License" && exit 1)
+          grep -q "Roberto de Souza" LICENSE || (echo "LICENSE must include copyright holder" && exit 1)
+          grep -q "COMMERCIAL USE RESTRICTION" NOTICE || (echo "NOTICE must include commercial restriction" && exit 1)
+          grep -q "rabbittrix@hotmail.com" NOTICE || (echo "NOTICE must include contact email" && exit 1)
+
+      - name: GitHub banner asset
+        run: |
+          test -f assets/rmake-banner.svg || (echo "Missing assets/rmake-banner.svg" && exit 1)
+          grep -q 'viewBox="0 0 1200 300"' assets/rmake-banner.svg || (echo "Banner must be 1200x300 viewBox" && exit 1)
+          grep -q "RMake" assets/rmake-banner.svg || (echo "Banner SVG must contain RMake branding" && exit 1)
+
+      - name: README banner markup
+        run: |
+          grep -q 'src="./assets/rmake-banner.svg"' README.md || (echo "README must embed ./assets/rmake-banner.svg" && exit 1)
+          grep -q 'alt="RMake Banner"' README.md || (echo "README banner must include alt text" && exit 1)
+
+  frontend:
+    name: TypeScript · Vite build
+    runs-on: ubuntu-latest
+    needs: project-compliance
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Production build
+        run: npm run build
+
+  rust:
+    name: Rust cargo check
+    runs-on: ubuntu-latest
+    needs: project-compliance
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+
+      - name: Cargo check (src-tauri)
+        working-directory: src-tauri
+        run: cargo check --locked

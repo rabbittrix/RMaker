@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Flame,
   GitBranch,
+  GitCompare,
   HardDrive,
   LayoutDashboard,
   Network,
@@ -21,6 +22,7 @@ const NAV: { id: AppView; label: string; icon: typeof LayoutDashboard }[] = [
   { id: "build-profiler", label: "Build Profiler", icon: Flame },
   { id: "include-analyzer", label: "Include Analyzer", icon: Network },
   { id: "binary-analyzer", label: "Binary Analyzer", icon: HardDrive },
+  { id: "flag-comparator", label: "Flag Comparator", icon: GitCompare },
   { id: "regression", label: "Regression Tests", icon: Beaker },
   { id: "settings", label: "Settings", icon: Settings },
 ];

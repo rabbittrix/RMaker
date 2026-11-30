@@ -48,5 +48,6 @@ export type AppView =
   | "build-profiler"
   | "include-analyzer"
   | "binary-analyzer"
+  | "flag-comparator"
   | "regression"
   | "settings";

@@ -1,42 +1,88 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" width="1200" height="300">
   <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#07070c"/>
+      <stop offset="1" stop-color="#0a0a14"/>
+    </linearGradient>
+
     <linearGradient id="neon" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#00f3ff"/>
       <stop offset="1" stop-color="#bc13fe"/>
     </linearGradient>
-    <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
-      <feGaussianBlur stdDeviation="3" result="b"/>
-      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="4" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
     </filter>
+
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5" opacity="0.3"/>
+    </pattern>
   </defs>
 
-  <rect width="640" height="160" rx="24" fill="#07070c"/>
+  <rect width="1200" height="300" fill="url(#bgGrad)"/>
+  <rect width="1200" height="300" fill="url(#grid)"/>
 
-  <!-- Icon mark (same geometry as favicon, no background) -->
-  <g transform="translate(24 16)">
-    <g filter="url(#glow)" fill="none" stroke="url(#neon)"
-       stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M42 94 V34"/>
-      <path d="M42 34 H64 a18 18 0 0 1 0 36 H42"/>
-      <path d="M58 70 L88 94"/>
-    </g>
-    <g transform="translate(61 52)" filter="url(#glow)" fill="none"
-       stroke="url(#neon)" stroke-width="3.5" stroke-linecap="round">
-      <circle r="7.5"/><circle r="3"/>
+  <g opacity="0.15" stroke="url(#neon)" stroke-width="1" fill="none">
+    <circle cx="100" cy="50" r="3" fill="url(#neon)"/>
+    <circle cx="250" cy="120" r="3" fill="url(#neon)"/>
+    <circle cx="150" cy="200" r="3" fill="url(#neon)"/>
+    <line x1="100" y1="50" x2="250" y2="120"/>
+    <line x1="250" y1="120" x2="150" y2="200"/>
+    <line x1="150" y1="200" x2="100" y2="50"/>
+
+    <circle cx="1050" cy="80" r="3" fill="url(#neon)"/>
+    <circle cx="1120" cy="180" r="3" fill="url(#neon)"/>
+    <circle cx="980" cy="220" r="3" fill="url(#neon)"/>
+    <line x1="1050" y1="80" x2="1120" y2="180"/>
+    <line x1="1120" y1="180" x2="980" y2="220"/>
+  </g>
+
+  <g transform="translate(80, 75)" filter="url(#glow)">
+    <path d="M42 94 V34" fill="none" stroke="url(#neon)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M42 34 H64 a18 18 0 0 1 0 36 H42" fill="none" stroke="url(#neon)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M58 70 L88 94" fill="none" stroke="url(#neon)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <g transform="translate(61 52)" fill="none" stroke="url(#neon)" stroke-width="3.5" stroke-linecap="round">
+      <circle r="7.5"/>
+      <circle r="3" fill="url(#neon)"/>
       <line y1="-7.5" y2="-12"/>
       <line y1="-7.5" y2="-12" transform="rotate(90)"/>
       <line y1="-7.5" y2="-12" transform="rotate(180)"/>
       <line y1="-7.5" y2="-12" transform="rotate(270)"/>
     </g>
-    <g fill="url(#neon)" filter="url(#glow)">
+
+    <g fill="url(#neon)">
       <circle cx="42" cy="34" r="4.5"/>
       <circle cx="42" cy="94" r="4.5"/>
       <circle cx="88" cy="94" r="4.5"/>
     </g>
   </g>
 
-  <!-- Wordmark -->
-  <text x="190" y="106" font-family="'Segoe UI','Inter',system-ui,sans-serif"
-        font-size="82" font-weight="700" letter-spacing="8"
-        fill="url(#neon)" filter="url(#glow)">RMake</text>
+  <g transform="translate(220, 110)">
+    <text x="0" y="60" font-family="'Segoe UI', 'Inter', system-ui, sans-serif"
+          font-size="72" font-weight="800" letter-spacing="4"
+          fill="url(#neon)" filter="url(#glow)">RMake</text>
+
+    <text x="0" y="100" font-family="'Segoe UI', 'Inter', system-ui, sans-serif"
+          font-size="20" font-weight="500" fill="#e2e8f0" letter-spacing="1">
+      Compiler Validation &amp; Build Orchestration
+    </text>
+
+    <text x="0" y="130" font-family="'Segoe UI', 'Inter', system-ui, sans-serif"
+          font-size="16" font-style="italic" fill="#64748b">
+      — without treating CMake as your IDE.
+    </text>
+  </g>
+
+  <g transform="translate(950, 240)">
+    <rect x="0" y="0" width="180" height="32" rx="16" fill="#0f172a" stroke="url(#neon)" stroke-width="1.5"/>
+    <text x="90" y="21" font-family="'Segoe UI', 'Inter', system-ui, sans-serif"
+          font-size="12" font-weight="600" fill="#00f3ff" text-anchor="middle" letter-spacing="1">
+      v0.1.0 · MVP 2026
+    </text>
+  </g>
 </svg>

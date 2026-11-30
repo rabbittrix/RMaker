@@ -3,6 +3,7 @@ import { BinarySizeAnalyzer } from "./components/BinarySizeAnalyzer";
 import { BuildProfiler } from "./components/BuildProfiler";
 import { CompilerManager } from "./components/CompilerManager";
 import { Dashboard } from "./components/Dashboard";
+import { FlagComparator } from "./components/FlagComparator";
 import { IncludeAnalyzer } from "./components/IncludeAnalyzer";
 import { Sidebar } from "./components/Sidebar";
 import { SplashScreen } from "./components/SplashScreen";
@@ -32,6 +33,7 @@ const VIEW_TITLES: Record<AppView, string> = {
   "build-profiler": "build profiler",
   "include-analyzer": "include analyzer",
   "binary-analyzer": "binary analyzer",
+  "flag-comparator": "flag comparator",
   regression: "regression",
   settings: "settings",
 };
@@ -86,6 +88,7 @@ export default function App() {
           {view === "build-profiler" && <BuildProfiler />}
           {view === "include-analyzer" && <IncludeAnalyzer />}
           {view === "binary-analyzer" && <BinarySizeAnalyzer />}
+          {view === "flag-comparator" && <FlagComparator />}
           {view === "regression" && (
             <Suspense fallback={<ViewFallback />}>
               <RegressionTests />
