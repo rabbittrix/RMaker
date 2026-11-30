@@ -1,0 +1,17 @@
+#!/bin/sh
+# RMake: only the repository owner makes commits.
+# Enabled with:  git config core.hooksPath .githooks
+OWNER_EMAIL="rabbittrix@hotmail.com"
+
+author=$(git var GIT_AUTHOR_IDENT 2>/dev/null | sed -n 's/.*<\(.*\)>.*/\1/p')
+committer=$(git var GIT_COMMITTER_IDENT 2>/dev/null | sed -n 's/.*<\(.*\)>.*/\1/p')
+
+for who in "$author" "$committer"; do
+  if [ "$who" != "$OWNER_EMAIL" ]; then
+    echo "pre-commit: blocked. Commits in this repository are made only by $OWNER_EMAIL" >&2
+    echo "            (author='$author' committer='$committer')." >&2
+    echo "            Set it with:  git config user.email $OWNER_EMAIL" >&2
+    exit 1
+  fi
+done
+exit 0

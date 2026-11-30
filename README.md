@@ -430,6 +430,81 @@ All of these were run for real against a scratch copy of `tcs/`:
 
 ---
 
+## 🛫 Preflight: catch it before it reaches the pipeline
+
+`rmake-ci preflight` runs the **fast subset** of the pipeline on your working tree (default:
+configure → build → unit → golden) and applies the gates that subset can decide. Run it by hand,
+or install it as a `pre-push` hook. If it fails, an **optional AI agent** may propose a fix. The
+agent is treated as *untrusted input*: its patch is only ever a proposal until it has been
+verified and you approve it.
+
+```bash
+rmake-ci preflight --project tcs                 # fast checks, exit 0 only if everything passes
+rmake-ci preflight --project tcs --agent         # on failure, ask the configured agent for a fix
+rmake-ci preflight-apply --project tcs           # YOU approve: apply the last verified proposal
+rmake-ci install-hook --project .                # git pre-push hook (never overwrites a foreign hook without --force)
+```
+
+### How a proposal is verified
+
+1. The agent gets a `request.json` (failing stage, triage findings, your uncommitted diff, the
+   likely files; secrets-like paths excluded) and must write a `response.json` with a unified diff.
+2. The patch is inspected with `git apply --numstat/--summary` and **refused** if it touches a
+   protected path (`.rmake/`, `.git/`, `.github/`, the pipeline file, plus your `preflight.protected`
+   globs, e.g. `tests/**` and `golden/**`), changes modes, renames, adds binaries or symlinks,
+   deletes files (unless `allow_delete`), or exceeds `max_files` / `max_changed_lines`.
+3. It is applied to a **scratch copy**, where the same stages and gates run again. A patch that
+   makes the suite run **fewer tests** is refused (deleting a failing test is not a fix).
+4. If the agent edited your real working tree directly, that is detected, undone and the attempt
+   refused.
+5. A verified proposal stores the exact verified bytes. `preflight-apply` re-checks that your tree
+   is unchanged since the run, that the files are still unprotected and that their hashes match,
+   then copies those bytes. Nothing is applied without that explicit command.
+
+### Plugging in an agent
+
+`preflight.agent.command` in `rmake.pipeline.json` is any program (argv, no shell) that takes
+`{request}` and `{response}` file paths (`{src}` is also available). Schemas:
+`rmake.agent.request/1` and `rmake.agent.response/1` (`summary`, `rationale`, `patch`). The agent
+runs with a clean environment plus the variables you list in `env_passthrough`. No agent is
+configured by default, and `auto: false` means it only runs with `--agent`.
+
+`tcs/tools/agent_openai.py` is a reference adapter for any OpenAI-compatible
+`/chat/completions` endpoint (Ollama, llama.cpp, vLLM, a hosted API). It asks the model for full
+replacement files and computes the diff itself.
+
+| Variable | Meaning |
+|----------|---------|
+| `RMAKE_AGENT_MODEL` | model name (required) |
+| `RMAKE_AGENT_URL` | default `http://127.0.0.1:11434/v1` (local Ollama) |
+| `RMAKE_AGENT_KEY` | bearer token, if the endpoint needs one |
+| `RMAKE_AGENT_TIMEOUT` | seconds, default 150 |
+| `RMAKE_AGENT_ALLOW_REMOTE=1` | required to talk to a non-loopback host |
+
+> **Data egress.** With a hosted model, the failing log, your uncommitted diff and up to 8 source
+> files leave your machine. The adapter refuses non-loopback hosts unless you opt in. For a
+> proprietary compiler, prefer a local model.
+
+### Verified, and what is not
+
+- Tested for real: the full flow on a scratch copy of `tcs/` (injected compiler bug → failing unit
+  stage → agent proposal → verified in scratch → approved → pipeline green), a blocked `git push`
+  with the hook, and 11 end-to-end tests with scripted agents (bad fixes, protected files, a
+  tampering agent, fewer tests, crashing / garbage output, stale tree, altered verified bytes).
+  Disabling each of the three key guardrails makes its test fail.
+- **Not tested:** the quality of fixes from a real model (the adapter was exercised against a fake
+  server), and any real third-party compiler. Wiring a real compiler means writing the
+  `configure`/`build` stage commands for its CLI; preflight itself is compiler-agnostic.
+- Agents run in `process` mode, **not isolated**: an agent command could write outside the project.
+  Only run agents you trust with that. Docker mode is not used for agents because they need network.
+- The hook checks the **working tree** at push time, not every commit being pushed, and
+  `git push --no-verify` bypasses it. The real gate is still the CI pipeline.
+- The hook fails open (with a warning) if `rmake-ci` is not on `PATH`; set
+  `RMAKE_PREFLIGHT_STRICT=1` to make it block instead.
+- Preflight has no UI panel yet; it is CLI-only.
+
+---
+
 ## 🔒 Security Model
 
 RMake treats the **toolchain as an attack surface**:
@@ -446,11 +521,45 @@ workflows.
 
 ---
 
+## 🏷️ Releases and repository control
+
+Releases are deliberate, owner-only and never automatic.
+
+**Cutting a release** (from `main`, as the repository owner):
+
+```bash
+# 1. bump the version in package.json, src-tauri/tauri.conf.json, src-tauri/Cargo.toml, rmake-core/Cargo.toml
+# 2. commit and push to main, then tag exactly that commit
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+`.github/workflows/release.yml` then: refuses anyone but the repo owner, refuses a tag that does
+not match all four version files or is not on `main`, runs `rmake-core` tests, builds `rmake-ci`
+for Linux and Windows (with `LICENSE` and `NOTICE`), writes `SHA256SUMS`, and creates a **draft**
+release with generated notes. Nothing is public until you open **Releases** and click
+**Publish release**. Tags containing `-` (e.g. `v0.2.0-rc1`) are marked pre-release.
+The Tauri desktop installers are **not** built by this workflow yet; only the `rmake-ci` CLI is.
+
+**Only the owner commits.** Three layers, because each alone is weak:
+
+| Layer | What it does | Strength |
+|-------|--------------|----------|
+| `.githooks/` (`git config core.hooksPath .githooks`) | Blocks a commit unless author **and** committer are `rabbittrix@hotmail.com`; blocks `Co-authored-by:` trailers (Cursor adds one when an agent runs `git commit`) | Local, bypassable with `--no-verify` |
+| `ci.yml` `owner-only` job | Fails any direct push to `main` by someone other than the owner | Detects after the fact |
+| `.github/rulesets/*.json` | Blocks deleting or force-pushing `main`, requires an owner-reviewed PR, and restricts creating, moving or deleting `v*` tags to repo admins | **Enforced by GitHub**, but you must import them once |
+
+Import the rulesets in **GitHub → Settings → Rules → Rulesets → New ruleset → Import a ruleset**,
+and don't add collaborators with write access. Contributors keep using fork + pull request;
+`CODEOWNERS` makes you the required reviewer.
+
+---
+
 ## 🛣️ Roadmap
 
 | Phase | Items |
 |-------|--------|
-| **Now** | Dashboard, compiler manager (probe any compiler), graph, profiler, include/binary analyzers, flag comparator, **release & validation pipeline** (sandbox, reproducibility, gates, release bundle, triage), TCS sample stack, headless `rmake-ci`, CI workflow, **CMake Commands** reference + runner |
+| **Now** | Dashboard, compiler manager (probe any compiler), graph, profiler, include/binary analyzers, flag comparator, **release & validation pipeline** (sandbox, reproducibility, gates, release bundle, triage), TCS sample stack, headless `rmake-ci`, CI workflow, **CMake Commands** reference + runner, **preflight** (`rmake-ci preflight`, git hook, guard-railed pluggable AI fix agent) |
 | **Next** | LLVM lowering for TCS, LLM-backed triage / release-note agent behind the same gates, signed hash registry for compilers, live compile timings, include graph from real scans |
 | **Later** | ELF/Mach-O via `object`/`goblin`, `compile_commands` watcher, GitHub/GitLab CI reporters, Nix/DevShell checks, plugin API |
 

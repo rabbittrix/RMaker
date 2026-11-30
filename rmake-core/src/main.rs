@@ -20,8 +20,14 @@ USAGE:
   rmake-ci probe   <path> [--sanity]      inspect any compiler/tool (--sanity compiles a test program)
   rmake-ci scan    [--sanity]             list known toolchains on this machine
   rmake-ci notes   [--project DIR]        draft release notes input from git history
+  rmake-ci preflight [--project DIR] [--pipeline FILE] [--agent|--no-agent] [--clean] [--json] [--quiet]
+                                          fast pre-push subset; with an agent, propose + verify a fix
+  rmake-ci preflight-apply [--project DIR] [--id ID]
+                                          apply a verified proposal (the human approval step)
+  rmake-ci install-hook [--project DIR] [--force]
+                                          git pre-push hook that runs `preflight`
 
-EXIT: 0 ready, 1 not ready, 2 usage/config error";
+EXIT: 0 ready/ok, 1 not ready, 2 usage/config error";
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -31,6 +37,9 @@ fn main() {
         Some("probe") => cmd_probe(&args[1..]),
         Some("scan") => cmd_scan(&args[1..]),
         Some("notes") => cmd_notes(&args[1..]),
+        Some("preflight") => cmd_preflight(&args[1..]),
+        Some("preflight-apply") => cmd_preflight_apply(&args[1..]),
+        Some("install-hook") => cmd_install_hook(&args[1..]),
         Some("--version") => {
             println!("rmake-ci {}", env!("CARGO_PKG_VERSION"));
             0
@@ -200,6 +209,127 @@ fn cmd_scan(args: &[String]) -> i32 {
         );
     }
     0
+}
+
+fn cmd_preflight(args: &[String]) -> i32 {
+    use rmake_core::preflight::{self, AgentMode};
+    let json = args.iter().any(|a| a == "--json");
+    let quiet = args.iter().any(|a| a == "--quiet");
+    if args.iter().any(|a| a == "--agent") && args.iter().any(|a| a == "--no-agent") {
+        eprintln!("--agent and --no-agent are mutually exclusive");
+        return 2;
+    }
+    let agent = if args.iter().any(|a| a == "--agent") {
+        AgentMode::On
+    } else if args.iter().any(|a| a == "--no-agent") {
+        AgentMode::Off
+    } else {
+        AgentMode::Auto
+    };
+    let opts = preflight::PreflightOptions {
+        project: PathBuf::from(value_of(args, "--project").unwrap_or_else(|| ".".into())),
+        pipeline_file: value_of(args, "--pipeline").map(PathBuf::from),
+        agent,
+        clean: args.iter().any(|a| a == "--clean"),
+    };
+    let cancel = AtomicBool::new(false);
+    let mut emit = |ev: Event| {
+        if json {
+            return;
+        }
+        match ev {
+            Event::StageStarted { id } => println!("-- preflight stage {id}"),
+            Event::Log { line, stream, .. } if !quiet => {
+                if stream == Stream::Stderr {
+                    eprintln!("   {line}");
+                } else {
+                    println!("   {line}");
+                }
+            }
+            Event::StageFinished { result } => {
+                println!("   => {} {:?} ({:.1}s)", result.id, result.status, result.duration_ms as f64 / 1000.0)
+            }
+            _ => {}
+        }
+    };
+    let mut note = |msg: &str| {
+        if !json {
+            println!("[agent] {msg}");
+        }
+    };
+    let report = match preflight::run(&opts, &cancel, &mut emit, &mut note) {
+        Ok(r) => r,
+        Err(e) => {
+            eprintln!("rmake-ci: {e}");
+            return 2;
+        }
+    };
+    if json {
+        println!("{}", serde_json::to_string_pretty(&report).unwrap_or_default());
+    } else {
+        match report.status.as_str() {
+            "passed" => println!("\nPREFLIGHT: passed"),
+            "proposal_ready" => {
+                let p = report.proposal.as_ref().expect("proposal_ready has a proposal");
+                println!("\nPREFLIGHT: failed, but a VERIFIED fix is ready (attempt {})", p.attempt);
+                println!("  summary : {}", p.summary);
+                for f in &p.files {
+                    println!("  {:<7} {}", f.kind, f.path);
+                }
+                println!("  patch   : {}", p.patch_file);
+                println!("  review it, then:  rmake-ci preflight-apply --project {}", report.project);
+            }
+            _ => {
+                println!("\nPREFLIGHT: failed ({})", report.failed_stage.clone().unwrap_or_default());
+                for t in &report.triage {
+                    println!("TRIAGE [{}]: {}", t.stage, t.report.headline);
+                    if let Some(rc) = &t.report.root_cause {
+                        println!("  root cause : {}", rc.summary);
+                        println!("  next step  : {}", rc.suggestion);
+                    }
+                }
+                for a in &report.attempts {
+                    println!("agent attempt {}: refused - {}", a.attempt, a.rejected.clone().unwrap_or_default());
+                }
+                if report.attempts.is_empty() {
+                    println!("(no agent was run; use --agent to ask for a verified fix)");
+                }
+            }
+        }
+        println!("report: {}/preflight-report.json", report.dir);
+    }
+    if report.status == "passed" { 0 } else { 1 }
+}
+
+fn cmd_preflight_apply(args: &[String]) -> i32 {
+    let project = PathBuf::from(value_of(args, "--project").unwrap_or_else(|| ".".into()));
+    match rmake_core::preflight::apply(&project, value_of(args, "--id").as_deref()) {
+        Ok(files) => {
+            for f in &files {
+                println!("applied {f}");
+            }
+            println!("now re-run:  rmake-ci preflight --project {}", project.display());
+            0
+        }
+        Err(e) => {
+            eprintln!("rmake-ci: {e}");
+            1
+        }
+    }
+}
+
+fn cmd_install_hook(args: &[String]) -> i32 {
+    let project = PathBuf::from(value_of(args, "--project").unwrap_or_else(|| ".".into()));
+    match rmake_core::preflight::install_hook(&project, args.iter().any(|a| a == "--force")) {
+        Ok(p) => {
+            println!("installed {}", p.display());
+            0
+        }
+        Err(e) => {
+            eprintln!("rmake-ci: {e}");
+            1
+        }
+    }
 }
 
 fn cmd_notes(args: &[String]) -> i32 {

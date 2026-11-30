@@ -33,6 +33,9 @@ pub struct PipelineConfig {
     pub gates: Vec<GateConfig>,
     #[serde(default)]
     pub artifacts: Vec<String>,
+    /// Fast pre-push subset + optional AI fix agent. See `preflight`.
+    #[serde(default)]
+    pub preflight: Option<crate::preflight::PreflightConfig>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -223,6 +226,9 @@ fn validate(cfg: &PipelineConfig) -> Result<(), String> {
             other => return Err(format!("gate '{}' has unknown kind '{}'", g.id, other)),
         }
     }
+    if let Some(pf) = &cfg.preflight {
+        pf.validate(&seen)?;
+    }
     Ok(())
 }
 
@@ -234,7 +240,7 @@ struct Paths {
     dist: PathBuf,
 }
 
-fn substitute(args: &[String], vars: &[(&str, String)]) -> Vec<String> {
+pub(crate) fn substitute(args: &[String], vars: &[(&str, String)]) -> Vec<String> {
     args.iter()
         .map(|a| {
             let mut s = a.clone();
@@ -624,7 +630,7 @@ fn run_repro(
     }
 }
 
-fn eval_gate(
+pub(crate) fn eval_gate(
     g: &GateConfig,
     stages: &[StageResult],
     repro: &[ReproResult],

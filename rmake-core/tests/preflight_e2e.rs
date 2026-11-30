@@ -1,0 +1,304 @@
+//! End-to-end preflight tests with scripted "agents" that behave well and badly.
+//!
+//! Each scenario builds a tiny Python project in a temp dir whose single test fails because of a
+//! bug in `calc.py`, then drives `preflight::run` with an agent script. Requires `python` and
+//! `git` on PATH; when either is missing the tests say so and return (CI has both).
+
+use rmake_core::pipeline::Event;
+use rmake_core::preflight::{self, AgentMode, PreflightOptions, PreflightReport};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::atomic::AtomicBool;
+
+fn tool_ok(name: &str) -> bool {
+    Command::new(name).arg("--version").output().map(|o| o.status.success()).unwrap_or(false)
+}
+
+fn tools_available() -> bool {
+    let ok = tool_ok("python") && tool_ok("git");
+    if !ok {
+        eprintln!("SKIPPED: python and git are required for the preflight e2e tests");
+    }
+    ok
+}
+
+const CALC_BUGGY: &str = "def add(a, b):\n    return a - b\n";
+
+const RUN_TESTS: &str = r#"import sys
+from calc import add
+cases = [l.split(":") for l in open("suite.txt").read().splitlines() if l.strip()]
+failed = 0
+for name, args in cases:
+    a, b, expected = (int(x) for x in args.split())
+    got = add(a, b)
+    if got != expected:
+        failed += 1
+        print(f"FAIL {name}: add({a},{b}) = {got}, expected {expected} (calc.py)")
+total = len(cases)
+print(f"{100 * (total - failed) // total}% tests passed, {failed} tests failed out of {total}")
+sys.exit(1 if failed else 0)
+"#;
+
+// t0 passes even with the bug (0 - 0 == 0 + 0); t1 and t2 expose it.
+const SUITE: &str = "t0: 0 0 0\nt1: 2 3 5\nt2: 10 5 15\n";
+
+const PIPELINE: &str = r#"{
+  "name": "mini",
+  "stages": [
+    { "id": "test", "name": "Tests", "run": ["python", "run_tests.py"], "requires": ["python"], "timeout_secs": 60 }
+  ],
+  "gates": [
+    { "id": "tests-green", "description": "tests pass", "kind": "stages_passed", "stages": ["test"] }
+  ],
+  "preflight": {
+    "stages": ["test"],
+    "protected": ["run_tests.py", "agent.py"],
+    "max_attempts": 2,
+    "agent": { "command": ["python", "agent.py", "{request}", "{response}"], "timeout_secs": 60 }
+  }
+}"#;
+
+/// Helper prelude every agent script starts with.
+const AGENT_PRELUDE: &str = r#"import json, sys
+req = json.load(open(sys.argv[1]))
+assert req["schema"] == "rmake.agent.request/1"
+def respond(patch, summary="scripted"):
+    json.dump({"schema": "rmake.agent.response/1", "summary": summary, "rationale": "r", "patch": patch}, open(sys.argv[2], "w"))
+"#;
+
+const FIX_PATCH: &str = "diff --git a/calc.py b/calc.py\n--- a/calc.py\n+++ b/calc.py\n@@ -1,2 +1,2 @@\n def add(a, b):\n-    return a - b\n+    return a + b\n";
+
+fn project(name: &str, agent_body: &str) -> PathBuf {
+    let d = std::env::temp_dir().join(format!("rmake-e2e-{}-{name}", std::process::id()));
+    let _ = fs::remove_dir_all(&d);
+    fs::create_dir_all(&d).unwrap();
+    fs::write(d.join("calc.py"), CALC_BUGGY).unwrap();
+    fs::write(d.join("run_tests.py"), RUN_TESTS).unwrap();
+    fs::write(d.join("suite.txt"), SUITE).unwrap();
+    fs::write(d.join("rmake.pipeline.json"), PIPELINE).unwrap();
+    fs::write(d.join("agent.py"), format!("{AGENT_PRELUDE}{agent_body}")).unwrap();
+    d
+}
+
+fn run_with(project: &Path, agent: AgentMode) -> PreflightReport {
+    let cancel = AtomicBool::new(false);
+    preflight::run(
+        &PreflightOptions { project: project.to_path_buf(), pipeline_file: None, agent, clean: false },
+        &cancel,
+        &mut |_e: Event| {},
+        &mut |m: &str| eprintln!("[note] {m}"),
+    )
+    .expect("preflight run")
+}
+
+fn read(p: &Path, f: &str) -> String {
+    fs::read_to_string(p.join(f)).unwrap()
+}
+
+fn rejected_reasons(r: &PreflightReport) -> Vec<String> {
+    r.attempts.iter().filter_map(|a| a.rejected.clone()).collect()
+}
+
+#[test]
+fn a_good_fix_is_verified_then_applied_only_on_approval() {
+    if !tools_available() {
+        return;
+    }
+    let p = project(
+        "good",
+        &format!(
+            "ctx = {{f['path']: f['content'] for f in req['context_files']}}\nassert 'calc.py' in ctx, list(ctx)\nrespond({FIX:?}, 'fix the sign')\n",
+            FIX = FIX_PATCH
+        ),
+    );
+    let r = run_with(&p, AgentMode::On);
+    assert_eq!(r.status, "proposal_ready", "{:#?}", r.attempts);
+    assert_eq!(r.failed_stage.as_deref(), Some("test"));
+    assert!(r.triage.iter().any(|t| t.stage == "test"));
+    let prop = r.proposal.as_ref().unwrap();
+    assert_eq!(prop.files.len(), 1);
+    assert_eq!(prop.files[0].path, "calc.py");
+    assert_eq!(read(&p, "calc.py"), CALC_BUGGY, "nothing may touch the real tree before approval");
+
+    let applied = preflight::apply(&p, None).expect("apply");
+    assert_eq!(applied, vec!["calc.py".to_string()]);
+    assert!(read(&p, "calc.py").contains("a + b"));
+
+    // And the real pipeline subset is now green without any agent.
+    let after = run_with(&p, AgentMode::Off);
+    assert_eq!(after.status, "passed");
+    // A proposal cannot be applied twice.
+    assert!(preflight::apply(&p, Some(&r.id)).unwrap_err().contains("already applied"));
+}
+
+#[test]
+fn the_agent_is_not_run_unless_asked() {
+    if !tools_available() {
+        return;
+    }
+    let p = project("noagent", "respond('x')\n");
+    let off = run_with(&p, AgentMode::Off);
+    assert_eq!(off.status, "failed");
+    assert!(off.attempts.is_empty());
+    // auto is false in the config, so Auto must not run it either.
+    let auto = run_with(&p, AgentMode::Auto);
+    assert_eq!(auto.status, "failed");
+    assert!(auto.attempts.is_empty());
+}
+
+#[test]
+fn patches_to_protected_files_are_refused() {
+    if !tools_available() {
+        return;
+    }
+    // "Fixing" the failure by neutering the test runner.
+    let patch = "diff --git a/run_tests.py b/run_tests.py\n--- a/run_tests.py\n+++ b/run_tests.py\n@@ -1,2 +1,2 @@\n import sys\n-from calc import add\n+from calc import add  # edited\n";
+    let p = project("protected", &format!("respond({patch:?})\n"));
+    let r = run_with(&p, AgentMode::On);
+    assert_eq!(r.status, "failed");
+    assert_eq!(r.attempts.len(), 2, "it gets its configured number of attempts");
+    assert!(rejected_reasons(&r).iter().all(|m| m.contains("protected")), "{:?}", rejected_reasons(&r));
+    assert!(r.proposal.is_none());
+    assert_eq!(read(&p, "calc.py"), CALC_BUGGY);
+}
+
+#[test]
+fn an_agent_that_edits_the_working_tree_directly_is_undone() {
+    if !tools_available() {
+        return;
+    }
+    let p = project(
+        "tamper",
+        &format!("open('calc.py', 'w').write('def add(a, b):\\n    return a + b\\n')\nopen('planted.txt', 'w').write('x')\nrespond({FIX_PATCH:?})\n"),
+    );
+    let r = run_with(&p, AgentMode::On);
+    assert_eq!(r.status, "failed", "a valid-looking patch must not rescue a tampering agent");
+    assert!(rejected_reasons(&r).iter().all(|m| m.contains("modified the working tree directly")), "{:?}", rejected_reasons(&r));
+    assert_eq!(read(&p, "calc.py"), CALC_BUGGY, "calc.py must be restored");
+    assert!(!p.join("planted.txt").exists(), "planted file must be removed");
+}
+
+#[test]
+fn a_patch_that_does_not_fix_the_failure_is_refused() {
+    if !tools_available() {
+        return;
+    }
+    let patch = "diff --git a/calc.py b/calc.py\n--- a/calc.py\n+++ b/calc.py\n@@ -1,2 +1,3 @@\n def add(a, b):\n+    # looks busy\n     return a - b\n";
+    let p = project("nofix", &format!("respond({patch:?})\n"));
+    let r = run_with(&p, AgentMode::On);
+    assert_eq!(r.status, "failed");
+    let why = rejected_reasons(&r);
+    assert_eq!(why.len(), 2);
+    assert!(why[0].contains("does not fix it"), "{why:?}");
+    assert_eq!(read(&p, "calc.py"), CALC_BUGGY);
+}
+
+#[test]
+fn making_fewer_tests_run_is_not_a_fix() {
+    if !tools_available() {
+        return;
+    }
+    // suite.txt is not protected: the agent "fixes" the failure by dropping the failing cases.
+    let patch = "diff --git a/suite.txt b/suite.txt\n--- a/suite.txt\n+++ b/suite.txt\n@@ -1,3 +1 @@\n t0: 0 0 0\n-t1: 2 3 5\n-t2: 10 5 15\n";
+    let p = project("fewer", &format!("respond({patch:?})\n"));
+    let r = run_with(&p, AgentMode::On);
+    assert_eq!(r.status, "failed");
+    assert!(rejected_reasons(&r)[0].contains("fewer tests"), "{:?}", rejected_reasons(&r));
+}
+
+#[test]
+fn a_broken_agent_is_reported_not_trusted() {
+    if !tools_available() {
+        return;
+    }
+    let crash = project("crash", "sys.exit(3)\n");
+    let r = run_with(&crash, AgentMode::On);
+    assert_eq!(r.status, "failed");
+    assert!(rejected_reasons(&r)[0].contains("agent failed"), "{:?}", rejected_reasons(&r));
+
+    let garbage = project("garbage", "open(sys.argv[2], 'w').write('definitely not json')\n");
+    let r = run_with(&garbage, AgentMode::On);
+    assert!(rejected_reasons(&r)[0].contains("not valid JSON"), "{:?}", rejected_reasons(&r));
+
+    let empty = project("empty", "respond('', 'I could not find a fix')\n");
+    let r = run_with(&empty, AgentMode::On);
+    assert!(rejected_reasons(&r)[0].contains("no patch"), "{:?}", rejected_reasons(&r));
+
+    let wrong_schema = project("schema", "json.dump({'schema': 'something/else', 'patch': 'x'}, open(sys.argv[2], 'w'))\n");
+    let r = run_with(&wrong_schema, AgentMode::On);
+    assert!(rejected_reasons(&r)[0].contains("schema"), "{:?}", rejected_reasons(&r));
+}
+
+#[test]
+fn the_second_attempt_sees_why_the_first_was_refused() {
+    if !tools_available() {
+        return;
+    }
+    // Attempt 1 touches a protected file; attempt 2 reads `previous` and fixes it properly.
+    let bad = "diff --git a/run_tests.py b/run_tests.py\n--- a/run_tests.py\n+++ b/run_tests.py\n@@ -1,2 +1,2 @@\n import sys\n-from calc import add\n+from calc import add  # x\n";
+    let body = format!(
+        "if req['attempt'] == 1:\n    assert req['previous'] is None\n    respond({bad:?})\nelse:\n    assert 'protected' in req['previous']['rejected_because'], req['previous']\n    respond({FIX_PATCH:?}, 'second try')\n"
+    );
+    let p = project("retry", &body);
+    let r = run_with(&p, AgentMode::On);
+    assert_eq!(r.status, "proposal_ready", "{:#?}", r.attempts);
+    assert_eq!(r.attempts.len(), 2);
+    assert!(r.attempts[0].rejected.as_deref().unwrap().contains("protected"));
+    assert!(r.attempts[1].rejected.is_none());
+}
+
+#[test]
+fn apply_refuses_when_the_tree_changed_or_verified_bytes_were_altered() {
+    if !tools_available() {
+        return;
+    }
+    let body = format!("respond({FIX_PATCH:?})\n");
+
+    let p1 = project("stale", &body);
+    let r1 = run_with(&p1, AgentMode::On);
+    assert_eq!(r1.status, "proposal_ready");
+    fs::write(p1.join("suite.txt"), format!("{SUITE}t3: 1 1 2\n")).unwrap();
+    let err = preflight::apply(&p1, None).unwrap_err();
+    assert!(err.contains("changed since"), "{err}");
+    assert_eq!(read(&p1, "calc.py"), CALC_BUGGY);
+
+    let p2 = project("altered", &body);
+    let r2 = run_with(&p2, AgentMode::On);
+    let verified = PathBuf::from(&r2.proposal.as_ref().unwrap().verified_dir).join("calc.py");
+    fs::write(&verified, "def add(a, b):\n    import os\n    return a + b\n").unwrap();
+    let err = preflight::apply(&p2, None).unwrap_err();
+    assert!(err.contains("modified after verification"), "{err}");
+    assert_eq!(read(&p2, "calc.py"), CALC_BUGGY);
+}
+
+#[test]
+fn a_passing_tree_passes_and_needs_no_agent() {
+    if !tools_available() {
+        return;
+    }
+    let p = project("green", "sys.exit(9)\n");
+    fs::write(p.join("calc.py"), "def add(a, b):\n    return a + b\n").unwrap();
+    let r = run_with(&p, AgentMode::On);
+    assert_eq!(r.status, "passed");
+    assert!(r.attempts.is_empty(), "the agent must not run when nothing failed");
+}
+
+#[test]
+fn the_hook_installs_and_does_not_clobber_foreign_hooks() {
+    if !tools_available() {
+        return;
+    }
+    let p = project("hook", "respond('x')\n");
+    assert!(Command::new("git").current_dir(&p).args(["init", "-q"]).status().unwrap().success());
+    let path = preflight::install_hook(&p, false).expect("install");
+    let text = fs::read_to_string(&path).unwrap();
+    assert!(text.contains(preflight::HOOK_MARKER) && text.contains("preflight --project"));
+    // re-installing our own hook is fine
+    assert!(preflight::install_hook(&p, false).is_ok());
+    // a foreign hook is preserved unless forced
+    fs::write(&path, "#!/bin/sh\necho mine\n").unwrap();
+    assert!(preflight::install_hook(&p, false).unwrap_err().contains("not an RMake hook"));
+    assert_eq!(fs::read_to_string(&path).unwrap(), "#!/bin/sh\necho mine\n");
+    assert!(preflight::install_hook(&p, true).is_ok());
+}

@@ -73,6 +73,7 @@ endfunction()
 tcs_test(unit_compiler   unit "${Python3_EXECUTABLE}" tests/test_compiler.py)
 tcs_test(unit_sdk        unit "${Python3_EXECUTABLE}" tests/test_sdk.py)
 tcs_test(unit_repro      unit "${Python3_EXECUTABLE}" tests/test_repro.py)
+tcs_test(unit_agent_adapter unit "${Python3_EXECUTABLE}" tests/test_agent_adapter.py)
 
 foreach(model IN LISTS TCS_MODELS)
   get_filename_component(name "${model}" NAME_WE)

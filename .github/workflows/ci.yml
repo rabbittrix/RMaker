@@ -11,6 +11,24 @@ permissions:
   contents: read
 
 jobs:
+  owner-only:
+    # Detective control: anything pushed straight to a protected branch must come from the owner.
+    # Contributors go through fork + pull request; the owner merges. (The preventive control is
+    # the ruleset in .github/rulesets/.)
+    name: Pushes come from the owner
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check pusher
+        env:
+          ACTOR: ${{ github.actor }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          if [ "$ACTOR" != "$OWNER" ]; then
+            echo "::error::Direct pushes to ${GITHUB_REF_NAME} are reserved for $OWNER (pushed by $ACTOR)."
+            exit 1
+          fi
+
   project-compliance:
     name: LICENSE · NOTICE · Banner · README
     runs-on: ubuntu-latest

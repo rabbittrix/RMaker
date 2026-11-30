@@ -1,0 +1,7 @@
+# Every path needs the owner's review before it can merge. Combine with the rulesets in
+# .github/rulesets/ ("Require review from Code Owners").
+*                     @rabbittrix
+/.github/             @rabbittrix
+/.githooks/           @rabbittrix
+/LICENSE              @rabbittrix
+/NOTICE               @rabbittrix

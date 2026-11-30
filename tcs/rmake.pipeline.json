@@ -76,6 +76,26 @@
     "{dist}/packages/tcs-toolchain-*.tar.gz",
     "{dist}/packages/tcs-toolchain-*.zip"
   ],
+  "preflight": {
+    "stages": ["configure", "build", "unit", "golden"],
+    "protected": [
+      "tests/**", "golden/**", "models/**", "tools/**", "packaging/**",
+      "CMakeLists.txt", "**/CMakeLists.txt", "VERSION", "LICENSE", "NOTICE",
+      "runtime/Cargo.toml", "runtime/Cargo.lock"
+    ],
+    "max_files": 4,
+    "max_changed_lines": 120,
+    "max_attempts": 2,
+    "agent": {
+      "command": ["python", "tools/agent_openai.py", "{request}", "{response}"],
+      "timeout_secs": 180,
+      "env_passthrough": [
+        "RMAKE_AGENT_MODEL", "RMAKE_AGENT_URL", "RMAKE_AGENT_KEY",
+        "RMAKE_AGENT_TIMEOUT", "RMAKE_AGENT_ALLOW_REMOTE"
+      ],
+      "auto": false
+    }
+  },
   "gates": [
     {
       "id": "build-green",

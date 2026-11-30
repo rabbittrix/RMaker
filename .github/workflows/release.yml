@@ -1,0 +1,132 @@
+# RMake releases are controlled, not automatic:
+#   1. Only a `vX.Y.Z` tag pushed by the repository owner starts this workflow.
+#   2. The tag must match the version in package.json, tauri.conf.json and both Cargo.toml
+#      files, and must point at a commit that is on main.
+#   3. rmake-core tests must pass before anything is built.
+#   4. The result is a DRAFT release. Nothing is public until the owner reviews it and clicks
+#      "Publish release" on GitHub.
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+", "v[0-9]+.[0-9]+.[0-9]+-*"]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  authorize:
+    name: Authorize and check version
+    runs-on: ubuntu-latest
+    steps:
+      - name: Only the repository owner can release
+        env:
+          ACTOR: ${{ github.actor }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          if [ "$ACTOR" != "$OWNER" ]; then
+            echo "::error::Release tags may only be pushed by $OWNER (pushed by $ACTOR)."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Tag matches every version file, and is on main
+        run: |
+          want="${GITHUB_REF_NAME#v}"
+          pkg=$(node -p "require('./package.json').version")
+          tauri=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          app=$(sed -n 's/^version *= *"\(.*\)"/\1/p' src-tauri/Cargo.toml | head -n1)
+          core=$(sed -n 's/^version *= *"\(.*\)"/\1/p' rmake-core/Cargo.toml | head -n1)
+          echo "tag=$want package.json=$pkg tauri.conf.json=$tauri src-tauri=$app rmake-core=$core"
+          for v in "$pkg" "$tauri" "$app" "$core"; do
+            if [ "$v" != "$want" ]; then
+              echo "::error::Tag $GITHUB_REF_NAME does not match the project version files. Bump them first."
+              exit 1
+            fi
+          done
+          git fetch origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_REF_NAME points at a commit that is not on main."
+            exit 1
+          fi
+
+  build:
+    name: Test and build rmake-ci (${{ matrix.name }})
+    needs: authorize
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { os: ubuntu-latest, name: linux-x86_64 }
+          - { os: windows-latest, name: windows-x86_64 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Test rmake-core
+        run: cargo test --locked --manifest-path rmake-core/Cargo.toml
+
+      - name: Build rmake-ci
+        run: cargo build --release --locked --manifest-path rmake-core/Cargo.toml
+
+      - name: Package
+        run: |
+          out="rmake-ci-${GITHUB_REF_NAME}-${{ matrix.name }}"
+          mkdir "$out"
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            cp rmake-core/target/release/rmake-ci.exe "$out/"
+          else
+            cp rmake-core/target/release/rmake-ci "$out/"
+          fi
+          cp LICENSE NOTICE README.md "$out/"
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            7z a -tzip "$out.zip" "$out" > /dev/null
+            echo "ASSET=$out.zip" >> "$GITHUB_ENV"
+          else
+            tar -czf "$out.tar.gz" "$out"
+            echo "ASSET=$out.tar.gz" >> "$GITHUB_ENV"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asset-${{ matrix.name }}
+          path: ${{ env.ASSET }}
+          if-no-files-found: error
+
+  draft:
+    name: Create DRAFT release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # the only job that can write; it creates a draft, never a public release
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: asset-*
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum * > SHA256SUMS
+
+      - name: Create the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=(--draft --generate-notes --verify-tag --title "RMake ${GITHUB_REF_NAME}")
+          case "$GITHUB_REF_NAME" in *-*) flags+=(--prerelease) ;; esac
+          gh release create "$GITHUB_REF_NAME" "${flags[@]}" dist/*
+          echo "Draft created. Review and publish it: ${{ github.server_url }}/${{ github.repository }}/releases" >> "$GITHUB_STEP_SUMMARY"
