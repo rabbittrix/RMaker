@@ -33,6 +33,9 @@ pub struct PipelineConfig {
     pub gates: Vec<GateConfig>,
     #[serde(default)]
     pub artifacts: Vec<String>,
+    /// Minimum tool versions (`{"cmake": "3.20"}`), checked by `rmake-ci doctor`.
+    #[serde(default)]
+    pub min_versions: BTreeMap<String, String>,
     /// Fast pre-push subset + optional AI fix agent. See `preflight`.
     #[serde(default)]
     pub preflight: Option<crate::preflight::PreflightConfig>,

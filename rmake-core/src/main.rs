@@ -1,6 +1,7 @@
 //! `rmake-ci`: the same engine as the desktop app, headless, for CI.
 //!
-//! Exit codes: 0 ready/ok, 1 not ready, 2 usage or configuration error.
+//! Exit codes: 0 ready/ok, 1 not ready, 2 usage or configuration error, 3 (preflight) failed
+//! but a verified fix is ready for a human to review.
 
 use rmake_core::pipeline::{self, Event, RunOptions, StageStatus};
 use rmake_core::sandbox::Stream;
@@ -22,12 +23,17 @@ USAGE:
   rmake-ci notes   [--project DIR]        draft release notes input from git history
   rmake-ci preflight [--project DIR] [--pipeline FILE] [--agent|--no-agent] [--clean] [--json] [--quiet]
                                           fast pre-push subset; with an agent, propose + verify a fix
-  rmake-ci preflight-apply [--project DIR] [--id ID]
-                                          apply a verified proposal (the human approval step)
+  rmake-ci preflight-apply [--project DIR] [--id ID] [--option N]
+                                          apply a verified fix (the human approval step);
+                                          N picks one of the ranked options, 1 = recommended
   rmake-ci install-hook [--project DIR] [--force]
                                           git pre-push hook that runs `preflight`
+  rmake-ci doctor  [--project DIR] [--pipeline FILE] [--json]
+                                          detect the tools this machine has and the project needs
+                                          (cmake, python, GCC, LLVM/MLIR...); prints how to fix gaps
 
-EXIT: 0 ready/ok, 1 not ready, 2 usage/config error";
+EXIT: 0 ready/ok, 1 not ready, 2 usage/config error,
+      3 (preflight only) failed, but a VERIFIED fix is ready for you to review";
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -40,6 +46,7 @@ fn main() {
         Some("preflight") => cmd_preflight(&args[1..]),
         Some("preflight-apply") => cmd_preflight_apply(&args[1..]),
         Some("install-hook") => cmd_install_hook(&args[1..]),
+        Some("doctor") => cmd_doctor(&args[1..]),
         Some("--version") => {
             println!("rmake-ci {}", env!("CARGO_PKG_VERSION"));
             0
@@ -270,14 +277,36 @@ fn cmd_preflight(args: &[String]) -> i32 {
         match report.status.as_str() {
             "passed" => println!("\nPREFLIGHT: passed"),
             "proposal_ready" => {
-                let p = report.proposal.as_ref().expect("proposal_ready has a proposal");
-                println!("\nPREFLIGHT: failed, but a VERIFIED fix is ready (attempt {})", p.attempt);
-                println!("  summary : {}", p.summary);
-                for f in &p.files {
-                    println!("  {:<7} {}", f.kind, f.path);
+                let n = report.proposals.len().max(1);
+                if n == 1 {
+                    println!("\nPREFLIGHT: failed, but a VERIFIED fix is ready");
+                } else {
+                    println!("\nPREFLIGHT: failed, but {n} VERIFIED fixes are ready (best first)");
                 }
-                println!("  patch   : {}", p.patch_file);
-                println!("  review it, then:  rmake-ci preflight-apply --project {}", report.project);
+                if let Some(t) = report.triage.first() {
+                    if let Some(rc) = &t.report.root_cause {
+                        println!("  problem : {}", rc.summary);
+                    }
+                }
+                let list: Vec<_> = if report.proposals.is_empty() { report.proposal.iter().collect() } else { report.proposals.iter().collect() };
+                for p in list {
+                    println!("\n  option {}{}", p.option.max(1), if p.recommended || n == 1 { "  <- RECOMMENDED" } else { "" });
+                    println!("    summary : {}", p.summary);
+                    if !p.rationale.is_empty() {
+                        println!("    why     : {}", p.rationale);
+                    }
+                    for f in &p.files {
+                        println!("    {:<7} {}", f.kind, f.path);
+                    }
+                    println!("    ranking : {}", p.why);
+                    println!("    patch   : {}", p.patch_file);
+                }
+                println!("\n  Nothing has been changed in your project. Review the patch, then either:");
+                println!("    apply the recommended fix : rmake-ci preflight-apply --project {}", report.project);
+                if n > 1 {
+                    println!("    apply another option      : rmake-ci preflight-apply --project {} --option N", report.project);
+                }
+                println!("    or do nothing, and nothing is touched.");
             }
             _ => {
                 println!("\nPREFLIGHT: failed ({})", report.failed_stage.clone().unwrap_or_default());
@@ -298,12 +327,26 @@ fn cmd_preflight(args: &[String]) -> i32 {
         }
         println!("report: {}/preflight-report.json", report.dir);
     }
-    if report.status == "passed" { 0 } else { 1 }
+    match report.status.as_str() {
+        "passed" => 0,
+        "proposal_ready" => 3,
+        _ => 1,
+    }
 }
 
 fn cmd_preflight_apply(args: &[String]) -> i32 {
     let project = PathBuf::from(value_of(args, "--project").unwrap_or_else(|| ".".into()));
-    match rmake_core::preflight::apply(&project, value_of(args, "--id").as_deref()) {
+    let option = match value_of(args, "--option") {
+        None => None,
+        Some(s) => match s.parse::<usize>() {
+            Ok(n) if n >= 1 => Some(n),
+            _ => {
+                eprintln!("--option needs a number of 1 or more");
+                return 2;
+            }
+        },
+    };
+    match rmake_core::preflight::apply_option(&project, value_of(args, "--id").as_deref(), option) {
         Ok(files) => {
             for f in &files {
                 println!("applied {f}");
@@ -315,6 +358,83 @@ fn cmd_preflight_apply(args: &[String]) -> i32 {
             eprintln!("rmake-ci: {e}");
             1
         }
+    }
+}
+
+fn cmd_doctor(args: &[String]) -> i32 {
+    // With --project the pipeline's needs are checked; without it, only the toolchain is listed.
+    let project = value_of(args, "--project").map(PathBuf::from);
+    let pipeline = value_of(args, "--pipeline").map(PathBuf::from);
+    let report = match rmake_core::doctor::run(project.as_deref(), pipeline.as_deref()) {
+        Ok(r) => r,
+        Err(e) => {
+            eprintln!("rmake-ci: {e}");
+            return 2;
+        }
+    };
+    if args.iter().any(|a| a == "--json") {
+        println!("{}", serde_json::to_string_pretty(&report).unwrap_or_default());
+        return if report.ready { 0 } else { 1 };
+    }
+    println!("RMake doctor: {} {}", report.os, report.arch);
+    if let Some(name) = &report.pipeline {
+        println!("project: {name} ({})", report.project.clone().unwrap_or_default());
+    }
+    let line = |t: &rmake_core::doctor::DoctorTool| {
+        let state = if !t.found {
+            if t.required { "MISSING" } else { "-" }
+        } else if !t.usable || t.version_ok == Some(false) || t.note.as_deref().map_or(false, |n| n.starts_with("BLOCKING")) {
+            "PROBLEM"
+        } else {
+            "ok"
+        };
+        let ver = t.version.clone().unwrap_or_else(|| "-".into());
+        let min = t.min_version.as_ref().map(|m| format!(" (needs >= {m})")).unwrap_or_default();
+        let by = if t.needed_by.is_empty() { String::new() } else { format!("  needed by: {}", t.needed_by.join(", ")) };
+        println!("  [{state:<7}] {:<15} {:<12}{min}{by}", t.id, ver);
+        if let Some(n) = &t.note {
+            if t.found || t.required {
+                println!("             {}", n.trim_start_matches("BLOCKING: "));
+            }
+        }
+        if let Some(i) = &t.install {
+            println!("             to fix: {i}");
+        }
+    };
+    if report.project.is_some() {
+        println!("\nREQUIRED by this project");
+        for t in &report.required {
+            line(t);
+        }
+    }
+    println!("\nCOMPILER TOOLCHAIN on this machine (GCC, Clang/LLVM, MLIR)");
+    let is_compiler = |t: &&rmake_core::doctor::DoctorTool| matches!(t.kind.as_str(), "gcc" | "clang" | "msvc" | "llvm" | "mlir");
+    for t in report.toolchain.iter().filter(is_compiler).filter(|t| t.found) {
+        line(t);
+    }
+    let absent: Vec<&str> =
+        report.toolchain.iter().filter(is_compiler).filter(|t| !t.found && (t.kind != "msvc" || cfg!(windows))).map(|t| t.id.as_str()).collect();
+    if !absent.is_empty() {
+        println!("  not found (optional): {}", absent.join(", "));
+        for t in report.toolchain.iter().filter(|t| !t.found && matches!(t.id.as_str(), "mlir-opt" | "clang" | "gcc")) {
+            if let Some(i) = &t.install {
+                println!("    {} -> {i}", t.id);
+            }
+        }
+    }
+    let mlir = report.toolchain.iter().any(|t| t.found && t.kind == "mlir");
+    println!("  MLIR tools present: {}", if mlir { "yes" } else { "no (the MLIR stage will be skipped)" });
+    println!();
+    if report.ready {
+        println!("DOCTOR: ready");
+        0
+    } else {
+        println!("DOCTOR: NOT READY - {} problem(s):", report.problems.len());
+        for p in &report.problems {
+            println!("  - {p}");
+        }
+        println!("Nothing was installed. Run the 'to fix' commands above if you agree, then re-run doctor.");
+        1
     }
 }
 

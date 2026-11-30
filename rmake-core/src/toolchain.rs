@@ -119,8 +119,22 @@ fn not_found(id: &str, kind: &str) -> ToolInfo {
     ToolInfo { id: id.into(), kind: kind.into(), found: false, path: None, version: None, banner: None, target: None, sha256: None, sanity: None }
 }
 
-fn locate(k: &Known) -> Option<PathBuf> {
-    k.exes.iter().find_map(|e| which::which(e).ok())
+/// Describe the first candidate executable that actually runs. Merely being on PATH is not
+/// enough: on Windows `python3` is usually the Microsoft Store stub (it prints "Python was not
+/// found" and exits), while the real interpreter is `python`. If none of the candidates reports
+/// a version, the first one found is returned so the caller can still say what it saw.
+fn describe_best(k: &Known) -> Option<ToolInfo> {
+    let mut first: Option<ToolInfo> = None;
+    for e in k.exes {
+        let Ok(p) = which::which(e) else { continue };
+        let info = describe(k.id, k.kind, &p, k.version_args);
+        // `cl` has no version flag and prints its banner on stderr with a non-zero exit.
+        if info.version.is_some() || k.version_args.is_empty() {
+            return Some(info);
+        }
+        first.get_or_insert(info);
+    }
+    first
 }
 
 /// Discover every known tool (in parallel). Order follows the `KNOWN` table.
@@ -129,11 +143,12 @@ pub fn scan(sanity: bool) -> Vec<ToolInfo> {
         let handles: Vec<_> = KNOWN
             .iter()
             .map(|k| {
-                scope.spawn(move || match locate(k) {
-                    Some(p) => {
-                        let mut info = describe(k.id, k.kind, &p, k.version_args);
+                scope.spawn(move || match describe_best(k) {
+                    Some(mut info) => {
                         if sanity {
-                            info.sanity = sanity_check(&p, &info.kind, k.id.ends_with("++"));
+                            if let Some(p) = info.path.clone() {
+                                info.sanity = sanity_check(Path::new(&p), &info.kind, k.id.ends_with("++"));
+                            }
                         }
                         info
                     }
@@ -148,8 +163,11 @@ pub fn scan(sanity: bool) -> Vec<ToolInfo> {
 /// Resolve a single tool by id (`gcc`, `mlir-opt`, ...) or file path, for pipeline pre-flight.
 pub fn probe_named(name: &str) -> ToolInfo {
     if let Some(k) = KNOWN.iter().find(|k| k.id == name || k.exes.contains(&name)) {
-        return match locate(k) {
-            Some(p) => describe(name, k.kind, &p, k.version_args),
+        return match describe_best(k) {
+            Some(mut info) => {
+                info.id = name.to_string();
+                info
+            }
             None => not_found(name, k.kind),
         };
     }
@@ -232,6 +250,22 @@ fn scratch_dir() -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_working_interpreter_beats_an_earlier_candidate_that_does_not_run() {
+        // `python3` first, `python` second. Whatever this machine has, if any candidate runs,
+        // the result must report a version (a Store stub must never win over a real python).
+        let info = super::probe_named("python");
+        if info.found {
+            let any_runs = ["python3", "python"].iter().any(|e| {
+                which::which(e)
+                    .ok()
+                    .map(|p| super::describe("python", "runtime", &p, &["--version"]).version.is_some())
+                    .unwrap_or(false)
+            });
+            assert_eq!(info.version.is_some(), any_runs, "{info:?}");
+        }
+    }
+
     use super::*;
 
     #[test]

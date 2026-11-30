@@ -56,6 +56,61 @@ jobs:
           grep -q 'src="./assets/rmake-banner.svg"' README.md || (echo "README must embed ./assets/rmake-banner.svg" && exit 1)
           grep -q 'alt="RMake Banner"' README.md || (echo "README banner must include alt text" && exit 1)
 
+  usb-kit:
+    # Guards the launcher scripts: layout, checksum verification, and exit codes surviving `tee`.
+    name: USB kit scripts
+    runs-on: ubuntu-latest
+    needs: project-compliance
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assemble a kit with stand-in binaries and exercise the launcher
+        run: |
+          for d in windows-x86_64 linux-x86_64; do mkdir -p "bins/$d"; done
+          printf 'stand-in' > bins/windows-x86_64/rmake-ci.exe
+          # Stand-in rmake-ci: its exit codes are set by FAKE_* variables.
+          cat > bins/linux-x86_64/rmake-ci <<'EOF'
+          #!/bin/sh
+          case "$1" in
+            doctor)          echo "stand-in doctor";          exit "${FAKE_DOCTOR_RC:-0}" ;;
+            preflight-apply) echo "stand-in apply: $*";       exit 0 ;;
+            preflight)       echo "stand-in preflight: $*";   exit "${FAKE_PREFLIGHT_RC:-3}" ;;
+            *)               echo "stand-in: $*";             exit 0 ;;
+          esac
+          EOF
+          sh scripts/make-usb-kit.sh vtest bins out
+          kit=out/rmake-usb-kit-vtest
+          mkdir proj && echo '{}' > proj/rmake.pipeline.json
+          export RMAKE_KIT_PLATFORM=linux-x86_64
+          set +e
+          fail() { echo "FAIL: $1"; echo "$out"; exit 1; }
+
+          out=$(sh "$kit/RMake-Linux.sh" check proj 2>&1 </dev/null); rc=$?
+          [ "$rc" = 3 ] || fail "exit code lost through tee: got $rc, want 3"
+          echo "$out" | grep -q "stand-in doctor" || fail "doctor must run before check"
+
+          out=$(FAKE_DOCTOR_RC=1 sh "$kit/RMake-Linux.sh" check proj 2>&1 </dev/null); rc=$?
+          [ "$rc" = 1 ] || fail "a failing doctor must stop with its exit code, got $rc"
+          echo "$out" | grep -q "stand-in preflight" && fail "preflight must not run when doctor fails"
+
+          out=$(sh "$kit/RMake-Linux.sh" fix proj 2>&1 </dev/null); rc=$?
+          [ "$rc" = 3 ] || fail "fix with no answer must leave the verified fix unapplied (exit 3), got $rc"
+          echo "$out" | grep -q "Nothing was applied" || fail "fix must say nothing was applied"
+          echo "$out" | grep -q "stand-in apply" && fail "nothing may be applied without an answer"
+
+          out=$(RMAKE_KIT_ANSWER=2 sh "$kit/RMake-Linux.sh" fix proj 2>&1 </dev/null); rc=$?
+          echo "$out" | grep -q "preflight-apply --project .* --option 2" || fail "the chosen option must reach rmake-ci"
+          echo "$out" | grep -q "Re-checking" || fail "after applying, the project must be re-checked"
+
+          out=$(RMAKE_KIT_ANSWER=oops sh "$kit/RMake-Linux.sh" fix proj 2>&1 </dev/null)
+          echo "$out" | grep -q "stand-in apply" && fail "a non-numeric answer must apply nothing"
+
+          out=$(sh "$kit/RMake-Linux.sh" bogus 2>&1); rc=$?
+          [ "$rc" = 2 ] || fail "unknown action should exit 2, got $rc"
+          printf '# tampered' >> "$kit/bin/linux-x86_64/rmake-ci"
+          out=$(sh "$kit/RMake-Linux.sh" scan 2>&1); rc=$?
+          [ "$rc" = 2 ] || fail "tampered binary must be refused, got $rc"
+          echo "usb kit scripts OK"
+
   frontend:
     name: TypeScript · Vite build
     runs-on: ubuntu-latest

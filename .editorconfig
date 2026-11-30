@@ -1,0 +1,19 @@
+root = true
+
+[*]
+charset = utf-8
+insert_final_newline = true
+
+# Shell scripts and git hooks must be LF: a CR breaks `#!/bin/sh` and `set -eu`.
+[*.sh]
+end_of_line = lf
+
+[.githooks/*]
+end_of_line = lf
+
+[tcs/packaging/{tcs,tcsc}]
+end_of_line = lf
+
+# Windows launchers
+[*.cmd]
+end_of_line = crlf

@@ -89,6 +89,37 @@ jobs:
             ./rmake-core/target/release/rmake-ci triage pipeline.log || true
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # Optional. Off unless the repo variable RMAKE_AGENT_MODEL is set (Settings > Variables).
+      # It only PROPOSES: the patch is checked by the same guardrails and re-verified in a
+      # scratch copy, then shown in the job summary. Nothing is committed, pushed or merged.
+      # WARNING: with a hosted model, the failing log, the diff and source files leave GitHub's
+      # runner for that service. Use a model you are allowed to send this code to.
+      - name: AI fix proposal (optional, proposal only)
+        if: >-
+          failure() && vars.RMAKE_AGENT_MODEL != '' && matrix.os == 'ubuntu-latest' && matrix.python == '3.12' &&
+          (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        continue-on-error: true
+        env:
+          AGENT_MODEL: ${{ vars.RMAKE_AGENT_MODEL }}
+          AGENT_URL: ${{ vars.RMAKE_AGENT_URL }}
+          AGENT_KEY: ${{ secrets.RMAKE_AGENT_KEY }}
+        run: |
+          export RMAKE_AGENT_MODEL="$AGENT_MODEL" RMAKE_AGENT_ALLOW_REMOTE=1
+          [ -n "$AGENT_URL" ] && export RMAKE_AGENT_URL="$AGENT_URL"
+          [ -n "$AGENT_KEY" ] && export RMAKE_AGENT_KEY="$AGENT_KEY"
+          ./rmake-core/target/release/rmake-ci preflight --project tcs --agent --quiet > preflight.log 2>&1 || true
+          # The recommended fix is the one the report names; the other verified options stay in the artifacts.
+          patch=$(python -c "import json,glob; fs=sorted(glob.glob('tcs/.rmake/preflight/*/preflight-report.json')); p=(json.load(open(fs[-1])).get('proposal') or {}) if fs else {}; print(p.get('patch_file',''))")
+          {
+            echo "## AI fix proposal (NOT applied)"
+            if [ -n "$patch" ] && grep -Eq "VERIFIED fix(es)? (is|are) ready" preflight.log; then
+              echo "Verified in a scratch copy: the same stages and gates pass with these patches. Options are ranked, best first; the recommended one is shown. Review it, then apply it yourself (for example with \`git apply\`)."
+              echo '```diff'; cat "$patch"; echo '```'
+            else
+              echo "No verified fix was produced."; echo '```'; tail -n 20 preflight.log; echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Summarize gates
         if: always()
         run: |

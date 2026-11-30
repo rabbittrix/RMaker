@@ -302,3 +302,82 @@ fn the_hook_installs_and_does_not_clobber_foreign_hooks() {
     assert_eq!(fs::read_to_string(&path).unwrap(), "#!/bin/sh\necho mine\n");
     assert!(preflight::install_hook(&p, true).is_ok());
 }
+
+// ------------------------------------------------------------ several fixes, ranked, human picks
+
+/// Same project, but the pipeline asks for `candidates` verified fixes within `attempts` tries.
+fn project_multi(name: &str, agent_body: &str, candidates: usize, attempts: usize) -> PathBuf {
+    let p = project(name, agent_body);
+    let cfg = PIPELINE.replace("\"max_attempts\": 2,", &format!("\"max_attempts\": {attempts}, \"candidates\": {candidates},"));
+    fs::write(p.join("rmake.pipeline.json"), cfg).unwrap();
+    p
+}
+
+/// Correct but bigger: a 3-line rewrite instead of the 1-line sign fix.
+const BIG_FIX_PATCH: &str = "diff --git a/calc.py b/calc.py\n--- a/calc.py\n+++ b/calc.py\n@@ -1,2 +1,4 @@\n def add(a, b):\n-    return a - b\n+    # integer addition\n+    result = a + b\n+    return result\n";
+
+#[test]
+fn several_verified_fixes_are_ranked_deduplicated_and_the_human_chooses() {
+    if !tools_available() {
+        return;
+    }
+    // Attempt 1: bigger fix. Attempt 2: minimal fix. Attempt 3: the minimal fix again (a duplicate).
+    let body = format!(
+        "a = req['attempt']\nrespond({BIG_FIX_PATCH:?} if a == 1 else {FIX_PATCH:?}, 'big' if a == 1 else 'small')\n"
+    );
+    let p = project_multi("ranked", &body, 3, 3);
+    let r = run_with(&p, AgentMode::On);
+    assert_eq!(r.status, "proposal_ready", "{:#?}", r.attempts);
+    assert_eq!(r.proposals.len(), 2, "the duplicate must be dropped: {:#?}", r.attempts);
+    assert!(r.attempts[2].rejected.as_deref().unwrap().contains("same files"), "{:?}", r.attempts[2]);
+
+    // Smallest change first, and it is the recommended one.
+    let (best, other) = (&r.proposals[0], &r.proposals[1]);
+    assert_eq!((best.option, best.recommended, best.summary.as_str()), (1, true, "small"));
+    assert_eq!((other.option, other.recommended, other.summary.as_str()), (2, false, "big"));
+    assert!(best.changed_lines < other.changed_lines, "{} !< {}", best.changed_lines, other.changed_lines);
+    assert!(best.why.contains("recommended") && other.why.contains("larger"), "{} / {}", best.why, other.why);
+    assert_eq!(r.proposal.as_ref().unwrap().option, 1, "`proposal` is the recommended fix");
+
+    // Nothing is touched until the human acts, and a bad option changes nothing either.
+    assert_eq!(read(&p, "calc.py"), CALC_BUGGY);
+    let err = preflight::apply_option(&p, None, Some(3)).unwrap_err();
+    assert!(err.contains("no option 3"), "{err}");
+    assert_eq!(read(&p, "calc.py"), CALC_BUGGY);
+
+    // The human prefers the bigger fix: that exact one is applied, and the pipeline goes green.
+    preflight::apply_option(&p, None, Some(2)).expect("apply option 2");
+    assert!(read(&p, "calc.py").contains("integer addition"));
+    assert_eq!(run_with(&p, AgentMode::Off).status, "passed");
+    let marker = fs::read_to_string(PathBuf::from(&r.dir).join("applied.json")).unwrap();
+    assert!(marker.contains("\"option\": 2"), "{marker}");
+}
+
+#[test]
+fn the_default_is_one_fix_and_the_recommended_option_is_the_default_to_apply() {
+    if !tools_available() {
+        return;
+    }
+    let p = project("one", &format!("respond({FIX_PATCH:?})\n"));
+    let r = run_with(&p, AgentMode::On);
+    assert_eq!(r.attempts.len(), 1, "candidates defaults to 1, so it stops at the first verified fix");
+    assert_eq!(r.proposals.len(), 1);
+    assert!(r.proposals[0].recommended && r.proposals[0].option == 1);
+    assert!(r.proposals[0].why.contains("only fix"));
+    preflight::apply(&p, None).expect("plain apply takes the recommended fix");
+    assert!(read(&p, "calc.py").contains("a + b"));
+}
+
+#[test]
+fn an_agent_with_no_alternative_does_not_lose_the_fix_it_already_found() {
+    if !tools_available() {
+        return;
+    }
+    // First answer is good; asked for another, it answers with an empty patch.
+    let body = format!("respond({FIX_PATCH:?} if req['attempt'] == 1 else '', 'only one')\n");
+    let p = project_multi("noalt", &body, 2, 2);
+    let r = run_with(&p, AgentMode::On);
+    assert_eq!(r.status, "proposal_ready", "{:#?}", r.attempts);
+    assert_eq!(r.proposals.len(), 1);
+    assert!(r.attempts[1].rejected.is_some(), "the empty answer is recorded as refused");
+}

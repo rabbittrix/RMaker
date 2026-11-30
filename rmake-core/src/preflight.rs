@@ -58,7 +58,11 @@ pub struct PreflightConfig {
     pub protected: Vec<String>,
     pub max_files: usize,
     pub max_changed_lines: usize,
+    /// Agent tries in total (verified or not).
     pub max_attempts: usize,
+    /// How many different VERIFIED fixes to collect before stopping (1 = stop at the first).
+    /// The engine ranks them and recommends one; the human still chooses what to apply.
+    pub candidates: usize,
     pub allow_delete: bool,
     /// Files matching these globs are never sent to the agent as context.
     pub context_exclude: Vec<String>,
@@ -73,6 +77,7 @@ impl Default for PreflightConfig {
             max_files: 5,
             max_changed_lines: 200,
             max_attempts: 2,
+            candidates: 1,
             allow_delete: false,
             context_exclude: ["**/.env", "**/.env.*", "**/*.pem", "**/*.key", "**/*secret*", "**/id_rsa*", "**/*.pfx"]
                 .iter()
@@ -119,6 +124,9 @@ impl PreflightConfig {
         }
         if !(1..=5).contains(&self.max_attempts) {
             return Err("preflight.max_attempts must be between 1 and 5".into());
+        }
+        if self.candidates == 0 || self.candidates > self.max_attempts {
+            return Err("preflight.candidates must be between 1 and max_attempts".into());
         }
         if let Some(a) = &self.agent {
             if a.command.is_empty() {
@@ -235,6 +243,18 @@ pub struct Proposal {
     pub verified_dir: String,
     /// Digest of the project tree the proposal was made against.
     pub base_digest: String,
+    /// Lines added plus deleted by the patch (the main ranking key: smaller is safer to review).
+    #[serde(default)]
+    pub changed_lines: usize,
+    /// 1-based position after ranking; 1 is the recommended fix. This is the number the human
+    /// passes to `preflight-apply --option`.
+    #[serde(default)]
+    pub option: usize,
+    #[serde(default)]
+    pub recommended: bool,
+    /// Plain-language reason for the ranking, shown next to the proposal.
+    #[serde(default)]
+    pub why: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -249,7 +269,11 @@ pub struct PreflightReport {
     pub gates: Vec<GateResult>,
     pub triage: Vec<StageTriage>,
     pub attempts: Vec<AttemptRecord>,
+    /// The recommended verified fix (same as `proposals[0]`).
     pub proposal: Option<Proposal>,
+    /// Every distinct verified fix, best first.
+    #[serde(default)]
+    pub proposals: Vec<Proposal>,
     pub dir: String,
 }
 
@@ -948,8 +972,43 @@ fn run_attempt(
         files,
         verified_dir: fwd(&vdir),
         base_digest: base_digest.to_string(),
+        changed_lines: summary.added + summary.deleted,
+        option: 0,
+        recommended: false,
+        why: String::new(),
     };
     Ok((rec, proposal))
+}
+
+/// Two verified fixes are the same if they leave identical bytes in the same files.
+fn same_result(a: &Proposal, b: &Proposal) -> bool {
+    let key = |p: &Proposal| {
+        let mut v: Vec<(String, String, Option<String>)> = p.files.iter().map(|f| (f.path.clone(), f.kind.clone(), f.sha256.clone())).collect();
+        v.sort();
+        v
+    };
+    key(a) == key(b)
+}
+
+/// Order verified fixes best-first and say why. Every one already passed the same stages and
+/// gates without reducing the test count, so ranking is about how easy and safe it is to review:
+/// fewest changed lines, then fewest files, then fewest creations or deletions.
+fn rank(found: &mut [Proposal]) {
+    found.sort_by_key(|p| (p.changed_lines, p.files.len(), p.files.iter().filter(|f| f.kind != "modify").count(), p.attempt));
+    let n = found.len();
+    let best = found.first().map(|p| (p.changed_lines, p.files.len())).unwrap_or((0, 0));
+    for (i, p) in found.iter_mut().enumerate() {
+        p.option = i + 1;
+        p.recommended = i == 0;
+        let size = format!("{} changed line(s) in {} file(s)", p.changed_lines, p.files.len());
+        p.why = if n == 1 {
+            format!("the only fix found; it passed the same stages and gates ({size})")
+        } else if i == 0 {
+            format!("recommended: the smallest of {n} verified fixes ({size}), so it is the easiest to review")
+        } else {
+            format!("also verified, but larger than the recommended one ({size} vs {} line(s) in {} file(s))", best.0, best.1)
+        };
+    }
 }
 
 pub fn run(
@@ -998,6 +1057,7 @@ pub fn run(
         triage: first.triage.clone(),
         attempts: vec![],
         proposal: None,
+        proposals: vec![],
         dir: fwd(&dir),
     };
 
@@ -1036,16 +1096,38 @@ pub fn run(
             pipeline_file: opts.pipeline_file.as_deref(),
         };
         let mut previous: Option<PreviousAttempt> = None;
+        let mut found: Vec<Proposal> = Vec::new();
         for n in 1..=pf.max_attempts {
             if cancel.load(std::sync::atomic::Ordering::Relaxed) {
                 break;
             }
             match run_attempt(&ctx, n, previous.take(), &base_map, &base_digest, cancel, note) {
-                Ok((rec, proposal)) => {
-                    report.attempts.push(rec);
-                    report.proposal = Some(proposal);
-                    report.status = "proposal_ready".into();
-                    break;
+                Ok((mut rec, proposal)) => {
+                    if found.iter().any(|p| same_result(p, &proposal)) {
+                        let why = "produces exactly the same files as an earlier verified fix".to_string();
+                        note(&format!("attempt {n} dropped: {why}"));
+                        rec.rejected = Some(why.clone());
+                        previous = Some(PreviousAttempt {
+                            attempt: n,
+                            summary: proposal.summary.clone(),
+                            rejected_because: format!("{why}. Propose a genuinely different approach, or return an empty patch if there is none."),
+                            verification_triage: None,
+                        });
+                        report.attempts.push(rec);
+                    } else {
+                        note(&format!("attempt {n}: fix verified ({} of {} wanted)", found.len() + 1, pf.candidates));
+                        previous = Some(PreviousAttempt {
+                            attempt: n,
+                            summary: proposal.summary.clone(),
+                            rejected_because: "that fix is already VERIFIED and kept. Only if a genuinely different, equally safe approach exists, propose it; otherwise return an empty patch.".into(),
+                            verification_triage: None,
+                        });
+                        report.attempts.push(rec);
+                        found.push(proposal);
+                        if found.len() >= pf.candidates {
+                            break;
+                        }
+                    }
                 }
                 Err((rec, prev)) => {
                     note(&format!("attempt {n} refused: {}", prev.rejected_because));
@@ -1053,6 +1135,12 @@ pub fn run(
                     previous = Some(prev);
                 }
             }
+        }
+        if !found.is_empty() {
+            rank(&mut found);
+            report.proposal = Some(found[0].clone());
+            report.proposals = found;
+            report.status = "proposal_ready".into();
         }
     }
 
@@ -1063,8 +1151,15 @@ pub fn run(
 
 // ---------------------------------------------------------------------------- apply (human approval)
 
-/// Copy the verified bytes of the newest (or given) proposal into the working tree.
+/// Copy the verified bytes of the recommended proposal of the newest (or given) run into the
+/// working tree.
 pub fn apply(project: &Path, id: Option<&str>) -> Result<Vec<String>, String> {
+    apply_option(project, id, None)
+}
+
+/// Like [`apply`], but `option` picks one of the ranked fixes (1 = recommended). The human's
+/// choice; nothing is applied unless this is called.
+pub fn apply_option(project: &Path, id: Option<&str>, option: Option<usize>) -> Result<Vec<String>, String> {
     let project = std::path::absolute(project).map_err(|e| format!("bad project path: {e}"))?;
     let root = project.join(".rmake").join("preflight");
     let dir = match id {
@@ -1086,7 +1181,16 @@ pub fn apply(project: &Path, id: Option<&str>) -> Result<Vec<String>, String> {
     }
     let text = fs::read_to_string(dir.join("preflight-report.json")).map_err(|e| format!("cannot read the proposal report: {e}"))?;
     let report: PreflightReport = serde_json::from_str(&text).map_err(|e| format!("invalid proposal report: {e}"))?;
-    let proposal = report.proposal.ok_or("that preflight run has no verified proposal")?;
+    let proposal = match option {
+        None | Some(1) => report.proposal.clone().ok_or("that preflight run has no verified proposal")?,
+        Some(k) => report
+            .proposals
+            .iter()
+            .find(|p| p.option == k)
+            .cloned()
+            .ok_or_else(|| format!("there is no option {k}; this run has {} verified fix(es)", report.proposals.len()))?,
+    };
+    let chosen_option = proposal.option.max(1);
 
     let now = snapshot(&project).map_err(|e| format!("cannot snapshot the project: {e}"))?;
     if digest(&now) != proposal.base_digest {
@@ -1130,7 +1234,7 @@ pub fn apply(project: &Path, id: Option<&str>) -> Result<Vec<String>, String> {
         }
         done.push(fwd(target.strip_prefix(&project).unwrap_or(&target)));
     }
-    let marker = serde_json::json!({ "applied_utc": util::format_utc(util::now_unix()), "files": done });
+    let marker = serde_json::json!({ "applied_utc": util::format_utc(util::now_unix()), "option": chosen_option, "files": done });
     let _ = fs::write(dir.join("applied.json"), serde_json::to_string_pretty(&marker).unwrap_or_default());
     Ok(done)
 }

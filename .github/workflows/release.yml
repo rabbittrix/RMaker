@@ -2,9 +2,17 @@
 #   1. Only a `vX.Y.Z` tag pushed by the repository owner starts this workflow.
 #   2. The tag must match the version in package.json, tauri.conf.json and both Cargo.toml
 #      files, and must point at a commit that is on main.
-#   3. rmake-core tests must pass before anything is built.
+#   3. The TCS validation pipeline must say READY and rmake-core tests must pass, on every OS,
+#      before the release is assembled.
 #   4. The result is a DRAFT release. Nothing is public until the owner reviews it and clicks
 #      "Publish release" on GitHub.
+#
+# What a release contains:
+#   - rmake-ci (command line)      Windows x86_64, Linux x86_64
+#   - RMake desktop app            Windows (NSIS, MSI, portable exe), Linux (AppImage, deb)
+#   - rmake-usb-kit                one folder for a USB stick: both CLIs + launchers
+#   - SHA256SUMS
+# Builds are NOT code-signed, so Windows SmartScreen will warn. macOS is not built.
 name: Release
 
 on:
@@ -57,8 +65,43 @@ jobs:
             exit 1
           fi
 
-  build:
-    name: Test and build rmake-ci (${{ matrix.name }})
+  # The qualification gate: the same engine and sample toolchain as tcs-release.yml. Deterministic
+  # triage explains a failure; no model is involved in deciding READY / NOT READY.
+  validate:
+    name: Qualification gate (TCS pipeline)
+    needs: authorize
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build tools
+        run: python -m pip install --upgrade ninja
+      - name: Build rmake-ci
+        run: cargo build --release --locked --manifest-path rmake-core/Cargo.toml
+      - name: Run the pipeline (READY or the release stops here)
+        run: |
+          set -o pipefail
+          ./rmake-core/target/release/rmake-ci run --project tcs --release --quiet 2>&1 | tee pipeline.log
+      - name: Triage failure into the job summary
+        if: failure()
+        run: |
+          {
+            echo "## Release blocked: pipeline not READY"
+            ./rmake-core/target/release/rmake-ci triage pipeline.log || true
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Summarize gates
+        if: always()
+        run: |
+          { echo "## Qualification"; grep -E '^(VERDICT|   gate )' pipeline.log || true; } >> "$GITHUB_STEP_SUMMARY"
+
+  cli:
+    name: rmake-ci (${{ matrix.name }})
     needs: authorize
     runs-on: ${{ matrix.os }}
     strategy:
@@ -77,36 +120,122 @@ jobs:
       - name: Test rmake-core
         run: cargo test --locked --manifest-path rmake-core/Cargo.toml
 
-      - name: Build rmake-ci
-        run: cargo build --release --locked --manifest-path rmake-core/Cargo.toml
+      - name: Build
+        run: |
+          cargo build --release --locked --manifest-path rmake-core/Cargo.toml
+          mkdir -p out
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            cp rmake-core/target/release/rmake-ci.exe out/
+          else
+            cp rmake-core/target/release/rmake-ci out/
+          fi
+
+      - name: Smoke test the built binary
+        run: |
+          bin=out/rmake-ci; [ "${{ runner.os }}" = "Windows" ] && bin=out/rmake-ci.exe
+          "$bin" scan > /dev/null
 
       - name: Package
         run: |
-          out="rmake-ci-${GITHUB_REF_NAME}-${{ matrix.name }}"
-          mkdir "$out"
+          pkg="rmake-ci-${GITHUB_REF_NAME}-${{ matrix.name }}"
+          mkdir "$pkg"
+          cp out/rmake-ci* "$pkg/"
+          cp LICENSE NOTICE README.md "$pkg/"
           if [ "${{ runner.os }}" = "Windows" ]; then
-            cp rmake-core/target/release/rmake-ci.exe "$out/"
+            7z a -tzip "$pkg.zip" "$pkg" > /dev/null
+            echo "ASSET=$pkg.zip" >> "$GITHUB_ENV"
           else
-            cp rmake-core/target/release/rmake-ci "$out/"
-          fi
-          cp LICENSE NOTICE README.md "$out/"
-          if [ "${{ runner.os }}" = "Windows" ]; then
-            7z a -tzip "$out.zip" "$out" > /dev/null
-            echo "ASSET=$out.zip" >> "$GITHUB_ENV"
-          else
-            tar -czf "$out.tar.gz" "$out"
-            echo "ASSET=$out.tar.gz" >> "$GITHUB_ENV"
+            tar -czf "$pkg.tar.gz" "$pkg"
+            echo "ASSET=$pkg.tar.gz" >> "$GITHUB_ENV"
           fi
 
       - uses: actions/upload-artifact@v4
         with:
-          name: asset-${{ matrix.name }}
+          name: asset-cli-${{ matrix.name }}
           path: ${{ env.ASSET }}
+          if-no-files-found: error
+      - name: Keep the raw binary for the USB kit
+        uses: actions/upload-artifact@v4
+        with:
+          name: bin-${{ matrix.name }}
+          path: out/rmake-ci*
+          if-no-files-found: error
+
+  desktop:
+    name: Desktop app (${{ matrix.name }})
+    needs: authorize
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { os: ubuntu-latest, name: linux-x86_64, args: "--bundles appimage,deb" }
+          - { os: windows-latest, name: windows-x86_64, args: "--bundles nsis,msi" }
+    env:
+      APPIMAGE_EXTRACT_AND_RUN: "1" # AppImage tooling without FUSE on the runner
+      NO_STRIP: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Tauri system libraries (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
+            librsvg2-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev patchelf xdg-utils
+
+      - run: npm ci
+      - name: Build the desktop app
+        run: npm run tauri build -- ${{ matrix.args }}
+
+      - name: Collect installers
+        run: |
+          mkdir -p out
+          find src-tauri/target -type f -path '*/bundle/*' \
+            \( -name '*.AppImage' -o -name '*.deb' -o -name '*-setup.exe' -o -name '*.msi' \) \
+            -exec cp {} out/ \;
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            # Single exe that runs without installing (needs the WebView2 runtime, present on current Windows 10/11).
+            cp src-tauri/target/release/rmake.exe "out/RMake-portable-${GITHUB_REF_NAME}-windows-x86_64.exe"
+          fi
+          ls -la out
+          [ -n "$(ls -A out)" ] || { echo "::error::No installers were produced."; exit 1; }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asset-desktop-${{ matrix.name }}
+          path: out/*
+          if-no-files-found: error
+
+  kit:
+    name: USB kit
+    needs: cli
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: bin-windows-x86_64, path: bins/windows-x86_64 }
+      - uses: actions/download-artifact@v4
+        with: { name: bin-linux-x86_64, path: bins/linux-x86_64 }
+      - name: Assemble and zip
+        run: |
+          sh scripts/make-usb-kit.sh "$GITHUB_REF_NAME" bins kitout
+          (cd kitout && zip -qr "rmake-usb-kit-${GITHUB_REF_NAME}.zip" "rmake-usb-kit-${GITHUB_REF_NAME}")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asset-usb-kit
+          path: kitout/*.zip
           if-no-files-found: error
 
   draft:
     name: Create DRAFT release
-    needs: build
+    needs: [validate, cli, desktop, kit]
     runs-on: ubuntu-latest
     permissions:
       contents: write # the only job that can write; it creates a draft, never a public release
@@ -126,7 +255,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          flags=(--draft --generate-notes --verify-tag --title "RMake ${GITHUB_REF_NAME}")
+          cat > notes.md <<'EOF'
+          **These builds are not code-signed.** Windows SmartScreen may warn.
+          Verify the downloads against `SHA256SUMS` before running them on a customer machine.
+          Windows and Linux x86_64 only; there is no macOS build.
+
+          - `rmake-ci-*`: command-line tool
+          - `RMake_*`, `RMake-portable-*`, `*.AppImage`, `*.deb`: desktop app
+          - `rmake-usb-kit-*.zip`: copy to a USB stick; Windows and Linux launchers
+          EOF
+          flags=(--draft --generate-notes --notes-file notes.md --verify-tag --title "RMake ${GITHUB_REF_NAME}")
           case "$GITHUB_REF_NAME" in *-*) flags+=(--prerelease) ;; esac
           gh release create "$GITHUB_REF_NAME" "${flags[@]}" dist/*
           echo "Draft created. Review and publish it: ${{ github.server_url }}/${{ github.repository }}/releases" >> "$GITHUB_STEP_SUMMARY"

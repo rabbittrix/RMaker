@@ -16,7 +16,7 @@ fingerprinting — things CMake rarely surfaces, made visible in one place.
 
 **Author:** Roberto de Souza · [rabbittrix@hotmail.com](mailto:rabbittrix@hotmail.com)
 
-[![License](https://img.shields.io/badge/License-Apache%202.0%20(Restricted)-bc13fe?style=for-the-badge)](./LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.75%2B-00f3ff?style=for-the-badge&logo=rust&logoColor=white)](https://www.rust-lang.org/) [![Tauri](https://img.shields.io/badge/Tauri-2.x-00f3ff?style=for-the-badge&logo=tauri&logoColor=white)](https://tauri.app/) [![React](https://img.shields.io/badge/React-TypeScript-61dafb?style=for-the-badge&logo=react&logoColor=white)](https://react.dev/) [![Status](https://img.shields.io/badge/Status-MVP-green?style=for-the-badge)](#-roadmap) [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-gray?style=for-the-badge)](https://tauri.app/)
+[![License](https://img.shields.io/badge/License-Apache%202.0%20(Restricted)-bc13fe?style=for-the-badge)](./LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.75%2B-00f3ff?style=for-the-badge&logo=rust&logoColor=white)](https://www.rust-lang.org/) [![Tauri](https://img.shields.io/badge/Tauri-2.x-00f3ff?style=for-the-badge&logo=tauri&logoColor=white)](https://tauri.app/) [![React](https://img.shields.io/badge/React-TypeScript-61dafb?style=for-the-badge&logo=react&logoColor=white)](https://react.dev/) [![Status](https://img.shields.io/badge/Status-MVP-green?style=for-the-badge)](#-roadmap) [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-gray?style=for-the-badge)](https://tauri.app/)
 
 <br/>
 
@@ -359,7 +359,8 @@ cargo build --release --manifest-path rmake-core/Cargo.toml
 
 Or open **Release Pipeline** in the desktop app. Requirements for the sample: CMake ≥ 3.20, Ninja,
 Rust (stable), Python ≥ 3.10. `mlir-opt` is optional: when found, every emitted `.mlir` is also
-parsed by LLVM's MLIR.
+parsed by LLVM's MLIR. Run `rmake-ci doctor --project tcs` to see what this machine has and lacks
+(see [Doctor](#-doctor-find-the-tools-before-anything-runs)).
 
 ### What a run does
 
@@ -430,6 +431,35 @@ All of these were run for real against a scratch copy of `tcs/`:
 
 ---
 
+## 🩺 Doctor: find the tools before anything runs
+
+`rmake-ci doctor --project <dir>` reads the project's pipeline and checks this machine for
+everything it needs: every stage's and reproducibility check's `requires`, plus the program each
+stage actually runs (`ctest` and `cpack` count as CMake). It also lists the compiler toolchain it
+finds: **GCC, Clang, LLVM tools (`llc`, `opt`, `lld`), and MLIR (`mlir-opt`, `mlir-translate`)**.
+Without `--project` it only reports the toolchain.
+
+```
+REQUIRED by this project
+  [ok     ] cmake           4.0.3        (needs >= 3.20)  needed by: build, configure, golden, ...
+  [MISSING] ninja           -            needed by: configure
+             to fix: winget install Ninja-build.Ninja
+  [PROBLEM] python          -            needed by: configure, repro:images, smoke
+             found on PATH but it does not run (on Windows 'python' is often the Microsoft Store stub)
+COMPILER TOOLCHAIN on this machine (GCC, Clang/LLVM, MLIR)
+  MLIR tools present: no (the MLIR stage will be skipped)
+DOCTOR: NOT READY - 2 problem(s)
+```
+
+What it catches that a plain `which` does not: a tool that is on `PATH` but **does not run** (the
+Windows Store `python` stub), a version **older than the project's `min_versions`**, and a stage
+that runs `python` literally on a Linux box that only has `python3`. Exit `0` ready, `1` not.
+Install commands are suggestions for the matching OS (`winget`, `apt`, `dnf`); **doctor never
+installs anything**. MLIR/LLVM tools are optional: without `mlir-opt` the MLIR stage is skipped, not
+failed. Set minimums in the pipeline file, e.g. `"min_versions": { "cmake": "3.20" }`.
+
+---
+
 ## 🛫 Preflight: catch it before it reaches the pipeline
 
 `rmake-ci preflight` runs the **fast subset** of the pipeline on your working tree (default:
@@ -440,10 +470,37 @@ verified and you approve it.
 
 ```bash
 rmake-ci preflight --project tcs                 # fast checks, exit 0 only if everything passes
-rmake-ci preflight --project tcs --agent         # on failure, ask the configured agent for a fix
-rmake-ci preflight-apply --project tcs           # YOU approve: apply the last verified proposal
+rmake-ci preflight --project tcs --agent         # on failure, ask the configured agent for fixes
+rmake-ci preflight-apply --project tcs           # YOU approve: apply the recommended verified fix
+rmake-ci preflight-apply --project tcs --option 2   # ...or another option you prefer
 rmake-ci install-hook --project .                # git pre-push hook (never overwrites a foreign hook without --force)
 ```
+
+Exit codes: `0` passed, `1` failed, `2` usage/config error, **`3` failed but a verified fix is
+ready for you to review** (the pre-push hook still blocks on `3`).
+
+### Several fixes, one recommended, you decide
+
+With `preflight.candidates: N` (default 1, at most `max_attempts`), the engine keeps asking until it
+holds N **different verified** fixes, then ranks them. Fixes that leave identical files are
+dropped. The order is: fewest changed lines, then fewest files, then fewest creations or
+deletions, so the one that is easiest to review comes first and is marked **RECOMMENDED**, with the
+reason printed beside every option:
+
+```
+PREFLIGHT: failed, but 2 VERIFIED fixes are ready (best first)
+  option 1  <- RECOMMENDED
+    summary : restore the LCG multiplier
+    ranking : recommended: the smallest of 2 verified fixes (2 changed line(s) in 1 file(s)), ...
+  option 2
+    summary : restore the multiplier and document it
+    ranking : also verified, but larger than the recommended one (3 ...)
+  Nothing has been changed in your project. ...
+```
+
+"Best" here means *smallest and simplest to review among fixes that already passed every check*.
+It does not mean the model is right about what you intended; that is why applying is always a
+separate, explicit step, and why doing nothing is always an option.
 
 ### How a proposal is verified
 
@@ -489,9 +546,10 @@ replacement files and computes the diff itself.
 
 - Tested for real: the full flow on a scratch copy of `tcs/` (injected compiler bug → failing unit
   stage → agent proposal → verified in scratch → approved → pipeline green), a blocked `git push`
-  with the hook, and 11 end-to-end tests with scripted agents (bad fixes, protected files, a
-  tampering agent, fewer tests, crashing / garbage output, stale tree, altered verified bytes).
-  Disabling each of the three key guardrails makes its test fail.
+  with the hook, and 14 end-to-end tests with scripted agents (bad fixes, protected files, a
+  tampering agent, fewer tests, crashing / garbage output, stale tree, altered verified bytes,
+  several fixes ranked and de-duplicated, choosing a non-recommended option, an agent with no
+  alternative). Disabling each of the three key guardrails makes its test fail.
 - **Not tested:** the quality of fixes from a real model (the adapter was exercised against a fake
   server), and any real third-party compiler. Wiring a real compiler means writing the
   `configure`/`build` stage commands for its CLI; preflight itself is compiler-agnostic.
@@ -534,12 +592,71 @@ git tag v0.2.0
 git push origin v0.2.0
 ```
 
-`.github/workflows/release.yml` then: refuses anyone but the repo owner, refuses a tag that does
-not match all four version files or is not on `main`, runs `rmake-core` tests, builds `rmake-ci`
-for Linux and Windows (with `LICENSE` and `NOTICE`), writes `SHA256SUMS`, and creates a **draft**
-release with generated notes. Nothing is public until you open **Releases** and click
-**Publish release**. Tags containing `-` (e.g. `v0.2.0-rc1`) are marked pre-release.
-The Tauri desktop installers are **not** built by this workflow yet; only the `rmake-ci` CLI is.
+`.github/workflows/release.yml` then runs, in order:
+
+1. **Authorize**: refuses anyone but the repo owner, a tag that does not match all four version
+   files, or a tag that is not on `main`.
+2. **Qualification gate**: the TCS pipeline must say `READY` (deterministic engine and triage, no
+   model decides this). A `NOT READY` stops the release.
+3. **Build and test on Windows and Linux**: `rmake-core` tests, then `rmake-ci` for Windows x86_64
+   and Linux x86_64, and the **desktop app** (Windows NSIS/MSI and a portable `.exe`, Linux
+   AppImage/deb). There is no macOS build.
+4. **USB kit** (below) and `SHA256SUMS`.
+5. A **draft** release. Nothing is public until you open **Releases** and click **Publish
+   release**. Tags containing `-` (e.g. `v0.2.0-rc1`) are marked pre-release.
+
+> **Verified vs not.** Verified locally: the `rmake-ci` release build, the Windows desktop build
+> (NSIS installer 2.2 MB, portable exe launches), the USB kit scripts, and the YAML of every
+> workflow. **Not yet run on GitHub**: the whole `release.yml`, and in particular the Linux
+> AppImage and the MSI, which cannot be built on this Windows machine.
+> Expect to fix small things on the first tag; push a `v0.1.1-rc1` tag to try it safely (it stays
+> a draft). **No binary is code-signed**, so Windows SmartScreen will warn. Signing needs a
+> code-signing certificate.
+
+### 🔌 USB kit: detect, fix, package on a customer's machine
+
+Each release includes `rmake-usb-kit-<tag>.zip`. Unzip it onto a USB stick, then on the customer's
+machine run the launcher for that system (nothing is installed; a temporary copy runs and is
+removed):
+
+| System | Launcher |
+|--------|----------|
+| Windows | `RMake-Windows.cmd` (double-click for a menu, or `RMake-Windows.cmd check D:\project`) |
+| Linux x86_64 | `sh RMake-Linux.sh check ~/project` |
+
+| Action | What it does | Changes the customer's files? |
+|--------|--------------|-------------------------------|
+| `doctor` | detect the tools this machine has and the project needs, with how to install gaps | no |
+| `scan` | list compilers and toolchains found | no |
+| `check` | **doctor first** (stops if something is missing), then the fast pipeline subset | no (writes `.rmake/` reports) |
+| `fix` | check; on failure, AI **options** verified in a scratch copy, ranked, one recommended; you pick one or none | only if you pick one |
+| `apply` | apply a verified fix you already reviewed: `apply <project> --option N` | **yes**, only the verified files |
+| `package` | doctor, then the full pipeline and release bundle (only if `READY`) | no (writes `.rmake/dist`) |
+
+In `fix`, after the options are printed you are asked `Apply which option?`. A number applies that
+one and re-checks the real project; **Enter applies nothing** (the default, and also what happens
+when there is no keyboard). The exit code is `3` while a verified fix is waiting.
+
+Every run's log is saved to `reports/` on the stick. The launchers check the binaries against
+`SHA256SUMS` (this catches a corrupted copy, not a tampered stick; compare with the release page
+for that), and cope with exFAT/FAT sticks that lose the executable bit.
+
+Be realistic about what runs there: the customer's machine must already have the tools the
+project's pipeline uses; the kit does not bring them, but `doctor` finds out what is missing in
+seconds and prints the install command (it never installs by itself). **`fix` needs an AI agent
+reachable from that machine.** Customer sites are often offline and often forbid sending code
+out, so use a local model, or skip `fix` and just use `check` and `package`.
+Pipeline stages run as ordinary processes there, not in a sandbox.
+
+### 🤖 AI in CI
+
+The qualification gate is deterministic on purpose. Optionally, when the TCS pipeline fails in
+CI, a model can **propose** a fix. This is off unless you set the repository variable
+`RMAKE_AGENT_MODEL` (and optionally `RMAKE_AGENT_URL`, plus the secret `RMAKE_AGENT_KEY`). The
+proposal goes through the same guardrails as `preflight`, is re-verified in a scratch copy, and
+appears **only in the job summary**: nothing is committed, pushed or merged. It does not run for
+pull requests from forks. With a hosted model, the failing log, diff and source files leave
+GitHub's runner for that service. This step has not been run against a real model.
 
 **Only the owner commits.** Three layers, because each alone is weak:
 

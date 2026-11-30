@@ -1,6 +1,7 @@
 {
   "name": "tcs-toolchain",
   "version_file": "VERSION",
+  "min_versions": { "cmake": "3.20" },
   "sandbox": {
     "mode": "process",
     "timeout_secs": 900,
@@ -85,7 +86,8 @@
     ],
     "max_files": 4,
     "max_changed_lines": 120,
-    "max_attempts": 2,
+    "max_attempts": 4,
+    "candidates": 3,
     "agent": {
       "command": ["python", "tools/agent_openai.py", "{request}", "{response}"],
       "timeout_secs": 180,
