@@ -80,7 +80,7 @@ export function DemoScenarios({
             whileHover={{ scale: 1.01 }}
             whileTap={{ scale: 0.99 }}
             onClick={() => void runScenario(s.compiler, s.id)}
-            className="flex items-center gap-3 rounded-lg border border-neon-cyan/25 bg-[#0a0e17] px-3 py-2.5 text-left transition hover:border-neon-cyan/50 disabled:opacity-50"
+            className="flex items-center gap-3 rounded-lg border border-neon-cyan/25 bg-surface px-3 py-2.5 text-left transition hover:border-neon-cyan/50 disabled:opacity-50"
           >
             <Cpu className="h-4 w-4 shrink-0 text-neon-cyan" />
             <p className="min-w-0 flex-1">

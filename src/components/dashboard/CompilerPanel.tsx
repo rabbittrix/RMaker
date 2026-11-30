@@ -13,7 +13,7 @@ export function CompilerPanel({
   compilers: DashboardCompilerInfo[];
 }) {
   return (
-    <div className="rounded-lg border border-neon-cyan/20 bg-[#0a0a0f] p-4">
+    <div className="rounded-lg border border-neon-cyan/20 bg-panel p-4">
       <h3 className="mb-4 flex items-center gap-2 font-bold text-neon-cyan">
         <Cpu className="h-5 w-5" />
         Detected Compilers
@@ -22,7 +22,7 @@ export function CompilerPanel({
         {compilers.map((compiler) => (
           <div
             key={compiler.name}
-            className="flex items-center justify-between rounded border border-surface-border bg-[#07070c] p-2"
+            className="flex items-center justify-between rounded border border-surface-border bg-field p-2"
           >
             <div className="min-w-0">
               <div className="font-mono text-sm text-white">{compiler.name}</div>

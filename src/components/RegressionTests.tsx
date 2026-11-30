@@ -460,7 +460,7 @@ export function RegressionTests() {
           <select
             value={selectedCompiler}
             onChange={(e) => setSelectedCompiler(e.target.value)}
-            className="rounded-lg border border-surface-border bg-[#07070c] px-3 py-2 text-sm text-white"
+            className="rounded-lg border border-surface-border bg-field px-3 py-2 text-sm text-white"
           >
             <option value="rustc">rustc</option>
             <option value="gcc">gcc</option>
@@ -472,7 +472,7 @@ export function RegressionTests() {
             className={`flex items-center gap-2 rounded-lg border px-4 py-2 transition-all ${
               showSandboxPanel
                 ? "border-neon-purple/50 bg-neon-purple/20 text-neon-purple"
-                : "border-surface-border bg-[#07070c] text-slate-400 hover:border-slate-600"
+                : "border-surface-border bg-field text-slate-400 hover:border-slate-600"
             }`}
           >
             <Shield className="h-4 w-4" />
@@ -481,7 +481,7 @@ export function RegressionTests() {
           <button
             type="button"
             onClick={clearLogs}
-            className="rounded-lg border border-surface-border bg-[#07070c] px-3 py-2 text-slate-400 transition-all hover:border-slate-600"
+            className="rounded-lg border border-surface-border bg-field px-3 py-2 text-slate-400 transition-all hover:border-slate-600"
             aria-label="Clear logs"
           >
             <Trash2 className="h-4 w-4" />
@@ -559,7 +559,7 @@ export function RegressionTests() {
         />
       </div>
 
-      <div className="rounded-lg border border-cyan-900/30 bg-[#0a0a0f] p-6">
+      <div className="rounded-lg border border-cyan-900/30 bg-panel p-6">
         <h3 className="mb-4 flex items-center gap-2 font-bold text-white">
           <TrendingUp className="h-5 w-5 text-neon-cyan" />
           Regression History (Last 7 Days)
@@ -605,7 +605,7 @@ export function RegressionTests() {
         </div>
       </div>
 
-      <div className="rounded-lg border border-cyan-900/30 bg-[#0a0a0f] p-6">
+      <div className="rounded-lg border border-cyan-900/30 bg-panel p-6">
         <h3 className="mb-4 flex items-center gap-2 font-bold text-white">
           <FileText className="h-5 w-5 text-neon-cyan" />
           Test Suites
@@ -620,7 +620,7 @@ export function RegressionTests() {
               <motion.div
                 layout
                 key={suite.id}
-                className={`rounded-lg border bg-[#07070c] p-4 transition-all ${
+                className={`rounded-lg border bg-field p-4 transition-all ${
                   suite.enabled
                     ? "border-cyan-900/30 hover:border-cyan-500/50"
                     : "border-surface-border opacity-50"
@@ -696,7 +696,7 @@ export function RegressionTests() {
         </div>
       </div>
 
-      <div className="rounded-lg border border-cyan-900/30 bg-[#0a0a0f] p-6">
+      <div className="rounded-lg border border-cyan-900/30 bg-panel p-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <h3 className="flex items-center gap-2 font-bold text-white">
             <Bug className="h-5 w-5 text-neon-cyan" />
@@ -706,7 +706,7 @@ export function RegressionTests() {
             <select
               value={filterStatus}
               onChange={(e) => setFilterStatus(e.target.value)}
-              className="rounded border border-surface-border bg-[#07070c] px-2 py-1 text-xs text-slate-400"
+              className="rounded border border-surface-border bg-field px-2 py-1 text-xs text-slate-400"
             >
               <option value="all">All Status</option>
               <option value="pass">Pass</option>
@@ -716,7 +716,7 @@ export function RegressionTests() {
             <select
               value={filterSuite}
               onChange={(e) => setFilterSuite(e.target.value)}
-              className="rounded border border-surface-border bg-[#07070c] px-2 py-1 text-xs text-slate-400"
+              className="rounded border border-surface-border bg-field px-2 py-1 text-xs text-slate-400"
             >
               <option value="all">All Suites</option>
               {suites.map((s) => (
@@ -736,7 +736,7 @@ export function RegressionTests() {
               <motion.div
                 layout
                 key={test.id}
-                className="rounded-lg border border-surface-border bg-[#07070c] p-3 transition-all hover:border-slate-600"
+                className="rounded-lg border border-surface-border bg-field p-3 transition-all hover:border-slate-600"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -785,7 +785,7 @@ export function RegressionTests() {
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            className="overflow-hidden rounded-lg border border-neon-purple/30 bg-[#0a0a0f] p-6"
+            className="overflow-hidden rounded-lg border border-neon-purple/30 bg-panel p-6"
           >
             <h3 className="mb-4 flex items-center gap-2 font-bold text-white">
               <Shield className="h-5 w-5 text-neon-purple" />
@@ -825,7 +825,7 @@ export function RegressionTests() {
                         filesystem: e.target.value as FilesystemPolicy,
                       }))
                     }
-                    className="rounded border border-surface-border bg-[#0a0a0f] px-2 py-1 text-xs text-slate-300"
+                    className="rounded border border-surface-border bg-panel px-2 py-1 text-xs text-slate-300"
                   >
                     <option value="isolated">Isolated</option>
                     <option value="readonly">Read Only</option>
@@ -848,7 +848,7 @@ export function RegressionTests() {
                           timeout: Number.parseInt(e.target.value, 10) || 30,
                         }))
                       }
-                      className="w-16 rounded border border-surface-border bg-[#0a0a0f] px-2 py-1 text-xs text-slate-300"
+                      className="w-16 rounded border border-surface-border bg-panel px-2 py-1 text-xs text-slate-300"
                     />
                     <span className="text-xs text-slate-500">seconds</span>
                   </motion.div>
@@ -870,7 +870,7 @@ export function RegressionTests() {
                           cpuLimit: Number.parseInt(e.target.value, 10) || 1,
                         }))
                       }
-                      className="w-16 rounded border border-surface-border bg-[#0a0a0f] px-2 py-1 text-xs text-slate-300"
+                      className="w-16 rounded border border-surface-border bg-panel px-2 py-1 text-xs text-slate-300"
                     />
                     <span className="text-xs text-slate-500">cores</span>
                   </div>
@@ -881,7 +881,7 @@ export function RegressionTests() {
         )}
       </AnimatePresence>
 
-      <div className="rounded-lg border border-cyan-900/30 bg-[#0a0a0f] p-6">
+      <div className="rounded-lg border border-cyan-900/30 bg-panel p-6">
         <div className="mb-4 flex items-center justify-between">
           <h3 className="flex items-center gap-2 font-bold text-neon-cyan">
             <Terminal className="h-5 w-5" />
@@ -896,7 +896,7 @@ export function RegressionTests() {
         </div>
         <div
           ref={logRef}
-          className="h-64 overflow-y-auto rounded-lg border border-surface-border bg-[#07070c] p-4 font-mono text-xs"
+          className="h-64 overflow-y-auto rounded-lg border border-surface-border bg-field p-4 font-mono text-xs"
         >
           {logs.length === 0 ? (
             <p className="text-slate-600">
@@ -944,7 +944,7 @@ function PolicyRow({
   return (
     <motion.label
       layout
-      className="flex items-center justify-between rounded-lg border border-surface-border bg-[#07070c] p-3"
+      className="flex items-center justify-between rounded-lg border border-surface-border bg-field p-3"
     >
       <motion.span layout className="flex items-center gap-2 text-sm text-slate-300">
         <Icon className="h-4 w-4 text-slate-400" />
@@ -973,7 +973,7 @@ function KpiCard({
   return (
     <motion.div
       layout
-      className={`rounded-lg border bg-[#0a0a0f] p-4 ${border}`}
+      className={`rounded-lg border bg-panel p-4 ${border}`}
     >
       <p className="mb-2 flex items-center gap-2 text-sm text-slate-400">
         {icon}

@@ -11,7 +11,7 @@ interface BuildGraphPanelProps {
 
 export function BuildGraphPanel({ onExpand }: BuildGraphPanelProps) {
   return (
-    <div className="flex h-full min-h-[420px] flex-col rounded-lg border border-neon-cyan/20 bg-[#0a0a0f] p-4">
+    <div className="flex h-full min-h-[420px] flex-col rounded-lg border border-neon-cyan/20 bg-panel p-4">
       <h3 className="mb-4 flex items-center gap-2 font-bold text-neon-cyan">
         <GitBranch className="h-5 w-5" />
         Build Dependency Graph

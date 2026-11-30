@@ -1,0 +1,28 @@
+[package]
+name = "rmake-core"
+version = "0.1.0"
+description = "RMake release & validation engine: sandbox, pipelines, reproducibility, gates, release bundles, triage"
+authors = ["Roberto de Souza <rabbittrix@hotmail.com>"]
+license = "Apache-2.0"
+edition = "2021"
+
+[lib]
+name = "rmake_core"
+path = "src/lib.rs"
+
+[[bin]]
+name = "rmake-ci"
+path = "src/main.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+hex = "0.4"
+regex = "1"
+which = "7"
+shell-words = "1"
+
+[profile.release]
+opt-level = 2
+codegen-units = 1

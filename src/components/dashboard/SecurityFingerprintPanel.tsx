@@ -17,7 +17,7 @@ export function SecurityFingerprintPanel({
   compilers: DashboardCompilerInfo[];
 }) {
   return (
-    <div className="rounded-lg border border-neon-purple/25 bg-[#0a0a0f] p-4">
+    <div className="rounded-lg border border-neon-purple/25 bg-panel p-4">
       <h3 className="mb-4 flex items-center gap-2 font-bold text-neon-purple">
         <Lock className="h-5 w-5" />
         Security Fingerprint

@@ -41,7 +41,7 @@ const MOCK_SECTIONS: BinarySection[] = [
   {
     name: ".text",
     size: 8_450_000,
-    color: "bg-cyan-500",
+    color: "bg-cyan-600",
     description: "Executable code",
   },
   {
@@ -262,7 +262,7 @@ export function BinarySizeAnalyzer() {
         />
       </motion.div>
 
-      <div className="flex w-fit flex-wrap items-center gap-2 rounded-lg border border-cyan-900/30 bg-[#0a0a0f] p-1">
+      <div className="flex w-fit flex-wrap items-center gap-2 rounded-lg border border-cyan-900/30 bg-panel p-1">
         {VIEW_TABS.map((tab) => {
           const Icon = tab.icon;
           const active = viewMode === tab.id;
@@ -284,7 +284,7 @@ export function BinarySizeAnalyzer() {
         })}
       </div>
 
-      <div className="rounded-lg border border-cyan-900/30 bg-[#0a0a0f] p-6">
+      <div className="rounded-lg border border-cyan-900/30 bg-panel p-6">
         {viewMode === "sections" && (
           <div className="space-y-6">
             <h3 className="flex items-center gap-2 font-bold text-white">
@@ -301,11 +301,11 @@ export function BinarySizeAnalyzer() {
                     width: `${formatPercent(section.size, totalSize)}%`,
                   }}
                   transition={{ duration: 0.9, ease: "easeOut" }}
-                  className={`group relative flex h-full cursor-pointer items-center justify-center ${section.color} text-xs font-bold text-white transition-opacity hover:opacity-85`}
+                  className={`group relative flex h-full cursor-pointer items-center justify-center ${section.color} text-xs font-bold text-[#fff] transition-opacity hover:opacity-85`}
                   title={`${section.name}: ${formatBytes(section.size)}`}
                 >
                   <span className="truncate px-1 drop-shadow-md">{section.name}</span>
-                  <div className="absolute bottom-full z-10 mb-2 hidden whitespace-nowrap rounded border border-surface-border bg-[#07070c] p-2 text-xs text-white group-hover:block">
+                  <div className="absolute bottom-full z-10 mb-2 hidden whitespace-nowrap rounded border border-surface-border bg-field p-2 text-xs text-white group-hover:block">
                     <div className="font-bold">{section.name}</div>
                     <div>{formatBytes(section.size)}</div>
                     <div className="text-slate-400">{section.description}</div>
@@ -319,7 +319,7 @@ export function BinarySizeAnalyzer() {
                 <motion.div
                   layout
                   key={section.name}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-surface-border bg-[#07070c] p-3"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-surface-border bg-field p-3"
                 >
                   <div className="flex items-center gap-3">
                     <div className={`h-3 w-3 rounded-full ${section.color}`} />
@@ -382,7 +382,7 @@ export function BinarySizeAnalyzer() {
                         </span>
                       </div>
                     </motion.div>
-                    <div className="h-2 overflow-hidden rounded-full border border-surface-border bg-[#07070c]">
+                    <div className="h-2 overflow-hidden rounded-full border border-surface-border bg-field">
                       <motion.div
                         initial={{ width: 0 }}
                         animate={{ width: `${widthPercent}%` }}
@@ -411,7 +411,7 @@ export function BinarySizeAnalyzer() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search symbols..."
-                  className="w-64 rounded-lg border border-surface-border bg-[#07070c] py-1.5 pr-3 pl-9 text-sm text-white placeholder-slate-500 outline-none focus:border-neon-cyan/50"
+                  className="w-64 rounded-lg border border-surface-border bg-field py-1.5 pr-3 pl-9 text-sm text-white placeholder-slate-500 outline-none focus:border-neon-cyan/50"
                 />
               </motion.div>
             </div>
@@ -444,7 +444,7 @@ export function BinarySizeAnalyzer() {
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         transition={{ delay: i * 0.03 }}
-                        className="transition-colors hover:bg-[#07070c]"
+                        className="transition-colors hover:bg-field"
                       >
                         <td className="py-3">
                           <div className="flex items-center gap-2">
@@ -499,7 +499,7 @@ function StatCard({
   border: string;
 }) {
   return (
-    <motion.div layout className={`rounded-lg border bg-[#0a0a0f] p-4 ${border}`}>
+    <motion.div layout className={`rounded-lg border bg-panel p-4 ${border}`}>
       <div className="mb-2 flex items-center gap-2 text-sm text-slate-400">
         {icon}
         {label}

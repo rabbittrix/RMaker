@@ -1,10 +1,12 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { BinarySizeAnalyzer } from "./components/BinarySizeAnalyzer";
 import { BuildProfiler } from "./components/BuildProfiler";
+import { CmakeCommands } from "./components/CmakeCommands";
 import { CompilerManager } from "./components/CompilerManager";
 import { Dashboard } from "./components/Dashboard";
 import { FlagComparator } from "./components/FlagComparator";
 import { IncludeAnalyzer } from "./components/IncludeAnalyzer";
+import { ReleasePipeline } from "./components/ReleasePipeline";
 import { Sidebar } from "./components/Sidebar";
 import { SplashScreen } from "./components/SplashScreen";
 import { applyThemePreference, loadSettings } from "./lib/settingsStore";
@@ -29,11 +31,13 @@ const RegressionTests = lazy(() =>
 const VIEW_TITLES: Record<AppView, string> = {
   dashboard: "dashboard",
   compilers: "compilers",
+  "cmake-commands": "cmake commands",
   "build-graph": "build graph",
   "build-profiler": "build profiler",
   "include-analyzer": "include analyzer",
   "binary-analyzer": "binary analyzer",
   "flag-comparator": "flag comparator",
+  "release-pipeline": "release & validation",
   regression: "regression",
   settings: "settings",
 };
@@ -80,6 +84,7 @@ export default function App() {
         >
           {view === "dashboard" && <Dashboard onNavigate={setView} />}
           {view === "compilers" && <CompilerManager />}
+          {view === "cmake-commands" && <CmakeCommands />}
           {view === "build-graph" && (
             <Suspense fallback={<ViewFallback />}>
               <BuildGraph />
@@ -89,6 +94,7 @@ export default function App() {
           {view === "include-analyzer" && <IncludeAnalyzer />}
           {view === "binary-analyzer" && <BinarySizeAnalyzer />}
           {view === "flag-comparator" && <FlagComparator />}
+          {view === "release-pipeline" && <ReleasePipeline />}
           {view === "regression" && (
             <Suspense fallback={<ViewFallback />}>
               <RegressionTests />

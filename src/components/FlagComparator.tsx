@@ -125,7 +125,7 @@ function flagChipClass(flag: string): string {
   if (SAFE.has(flag)) {
     return "border border-green-500/30 bg-green-500/15 text-green-400";
   }
-  return "border border-surface-border bg-[#07070c] text-slate-400";
+  return "border border-surface-border bg-field text-slate-400";
 }
 
 export function FlagComparator() {
@@ -226,7 +226,7 @@ export function FlagComparator() {
           disabled={running}
           className={`flex items-center gap-2 rounded-lg px-5 py-2.5 font-bold transition-all ${
             running
-              ? "cursor-not-allowed border border-surface-border bg-[#07070c] text-slate-500"
+              ? "cursor-not-allowed border border-surface-border bg-field text-slate-500"
               : "border border-green-500/50 bg-green-500/20 text-green-400 hover:bg-green-500/30"
           }`}
         >
@@ -240,7 +240,7 @@ export function FlagComparator() {
           <motion.div
             layout
             key={c.id}
-            className={`rounded-lg border bg-[#0a0a0f] p-6 transition-all ${
+            className={`rounded-lg border bg-panel p-6 transition-all ${
               c.id === "A" ? "border-neon-cyan/40" : "border-neon-purple/40"
             }`}
           >
@@ -285,7 +285,7 @@ export function FlagComparator() {
                     key={f}
                     type="button"
                     onClick={() => toggleFlag(c.id, f)}
-                    className="rounded border border-surface-border bg-[#07070c] px-2 py-0.5 font-mono text-xs text-slate-500 transition-all hover:border-neon-cyan/40 hover:text-neon-cyan"
+                    className="rounded border border-surface-border bg-field px-2 py-0.5 font-mono text-xs text-slate-500 transition-all hover:border-neon-cyan/40 hover:text-neon-cyan"
                   >
                     <Plus className="inline h-3 w-3" /> {f}
                   </button>
@@ -425,7 +425,7 @@ function VerdictCard({
   return (
     <motion.div
       layout
-      className="rounded-lg border border-surface-border bg-[#07070c] p-4"
+      className="rounded-lg border border-surface-border bg-field p-4"
     >
       <div className="mb-2 text-xs text-slate-400">{title}</div>
       <div className={`flex items-center gap-2 text-lg font-bold ${tone}`}>

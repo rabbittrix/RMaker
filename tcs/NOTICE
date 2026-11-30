@@ -1,0 +1,33 @@
+# RMake - Compiler Validation & Build Orchestration Tool
+
+Copyright 2026 Roberto de Souza <rabbittrix@hotmail.com>
+
+This product includes software developed by Roberto de Souza.
+
+===============================================================================
+
+IMPORTANT NOTICE AND COMMERCIAL USE RESTRICTION
+
+===============================================================================
+
+While the core codebase of RMake is provided under the Apache License,
+Version 2.0 for educational, personal, and open-source community use,
+the following additional terms apply:
+
+1. COMMERCIAL USE RESTRICTION: Any commercial deployment, enterprise
+   integration, SaaS offering, or modification of this software for
+   proprietary or closed-source systems REQUIRES explicit prior written
+   authorization from the author, Roberto de Souza.
+
+2. ENTERPRISE LICENSING: Organizations wishing to use RMake in a
+   commercial capacity, or to integrate it into proprietary toolchains,
+   must contact the author to obtain a separate commercial license.
+
+3. ATTRIBUTION: Redistributions of source code must retain this NOTICE
+   file, the copyright notice above, and the following acknowledgment:
+   "This software includes RMake, created by Roberto de Souza."
+
+For enterprise licensing, sponsorship, or commercial inquiries, please
+contact: <rabbittrix@hotmail.com>
+
+===============================================================================

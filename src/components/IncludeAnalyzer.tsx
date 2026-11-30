@@ -124,7 +124,7 @@ function nodeCardClasses(node: IncludeNode): string {
   if (node.isCircular) return "bg-red-500/5 border-red-500/30";
   if (node.isHeavy) return "bg-orange-500/5 border-orange-500/30";
   if (node.isUnused) return "bg-slate-500/5 border-slate-500/30";
-  return "bg-[#07070c] border-surface-border hover:border-slate-600";
+  return "bg-field border-surface-border hover:border-slate-600";
 }
 
 export function IncludeAnalyzer() {
@@ -284,7 +284,7 @@ export function IncludeAnalyzer() {
             className={`rounded-lg border px-3 py-1.5 text-sm font-medium capitalize transition-all ${
               filter === f
                 ? "border-neon-purple/50 bg-neon-purple/20 text-neon-purple"
-                : "border-surface-border bg-[#07070c] text-slate-400 hover:border-slate-600"
+                : "border-surface-border bg-field text-slate-400 hover:border-slate-600"
             }`}
           >
             {f === "all"
@@ -372,7 +372,7 @@ export function IncludeAnalyzer() {
         </div>
       )}
 
-      <div className="rounded-lg border border-cyan-900/30 bg-[#0a0a0f] p-6">
+      <div className="rounded-lg border border-cyan-900/30 bg-panel p-6">
         <h3 className="mb-4 flex items-center gap-2 font-bold text-white">
           <FileCode className="h-5 w-5 text-neon-cyan" />
           Include Dependency Tree
@@ -497,7 +497,7 @@ function IssueActionButton({
       : "border-red-400/45 bg-red-500/15 text-red-200 shadow-[0_0_12px_rgba(248,113,113,0.12)] hover:border-red-300/70 hover:bg-red-500/25 hover:text-white hover:shadow-[0_0_18px_rgba(248,113,113,0.28)]"
     : done
       ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-300 shadow-[0_0_14px_rgba(52,211,153,0.2)]"
-      : "border-slate-400/40 bg-[#0a0a12] text-slate-200 shadow-[0_0_10px_rgba(148,163,184,0.08)] hover:border-neon-cyan/55 hover:bg-neon-cyan/10 hover:text-neon-cyan hover:shadow-[0_0_16px_rgba(34,211,238,0.22)]";
+      : "border-slate-400/40 bg-panel text-slate-200 shadow-[0_0_10px_rgba(148,163,184,0.08)] hover:border-neon-cyan/55 hover:bg-neon-cyan/10 hover:text-neon-cyan hover:shadow-[0_0_16px_rgba(34,211,238,0.22)]";
 
   return (
     <motion.button
@@ -530,7 +530,7 @@ function MetricCard({
   border: string;
 }) {
   return (
-    <motion.div layout className={`rounded-lg border bg-[#0a0a0f] p-4 ${border}`}>
+    <motion.div layout className={`rounded-lg border bg-panel p-4 ${border}`}>
       <div className="mb-2 flex items-center gap-2 text-sm text-slate-400">
         {icon}
         {label}

@@ -55,7 +55,10 @@ development cockpit. It tends to hide:
 | Live colorized build output | ⚠️ raw | ⚠️ raw | ✅ Tauri events |
 | Demo mode (no compilers required) | ❌ | ❌ | ✅ `MOCK_MODE` / settings |
 | Teams / Slack / email alerting | ❌ | ❌ | ⚙️ Settings UI (webhooks) |
-| A/B compiler flag comparison | ❌ | ❌ | 🛣️ [Roadmap](#-roadmap) |
+| A/B compiler flag comparison | ❌ | ❌ | ✅ Flag Comparator |
+| Release gates, reproducibility check, release bundle | ❌ | ❌ | ✅ [Release & Validation](#-release--validation-engine) |
+| Automated failure triage | ❌ | ❌ | ✅ rule engine, root cause vs symptoms |
+| Searchable, explained CMake/CTest/CPack command reference you can run | ⚠️ `--help` only | ❌ | ✅ CMake Commands tab (107 commands) |
 
 > **Bottom line:** CMake *generates* builds. RMake *validates, profiles, and visualizes* them.
 
@@ -64,39 +67,85 @@ development cockpit. It tends to hide:
 ## ✨ Features
 
 ### 📊 Dashboard
+
 Build telemetry, compiler status, warnings, success rate, live log stream, and quick navigation
 into analyzers. Demo scenarios when mock mode is on.
 
 ### 🔧 Compiler Manager
-Scans `PATH` for `gcc`, `clang`, and `rustc`. Shows version, path, **SHA-256 hash**, and
-security badge (`verified` / `unknown` / `tampered`).
+
+Scans `PATH` for **GCC, Clang, LLVM tools (`llc`, `opt`, `lld`), MLIR (`mlir-opt`, `mlir-translate`),
+rustc, CMake, Ninja, Python, Docker** and more. Shows version, target triple, path and
+**SHA-256**. **Add compiler…** probes *any* executable you point at, and **Verify** compiles and runs
+a test program inside the sandbox runner (for `mlir-opt`: parses a test module) so "connected"
+means "works", not just "exists". **Use for pipeline** feeds a compiler into `CC` / `CXX`.
+
+### ⌨️ CMake Commands (new)
+
+A searchable reference of **107 commands** for driving CMake, CTest and CPack — configure, build,
+install, test, package, cache, debug, portable `cmake -E` tools, presets and help — each with
+**what it does and when to use it**, the CMake version that introduced newer flags, and badges for
+*most used* (30), *writes files* and *deletes files*. Templates are filled from your `{src}`
+`{build}` `{generator}` `{config}` `{jobs}` settings; `<placeholders>` are highlighted for you to
+replace. **Copy** any command, or **Run** it in the desktop app: the runner executes only
+`cmake` / `ctest` / `cpack` (no shell, so `;` `&&` `|` are plain arguments) through the same
+sandbox runner as pipelines, then triages the output if it fails. An **RMake workflows** group has
+recipes that feed the Build Graph, Flag Comparator and the release pipeline.
+
+### 📦 Release & Validation (new)
+
+Runs a project's `rmake.pipeline.json` through a controlled sandbox: configure → build → unit /
+golden / differential tests → packaging → package smoke test → **byte-for-byte reproducibility**
+→ **qualification gates** that decide `READY` / `NOT READY`. Live stage timeline and log,
+automatic **failure triage**, toolchain provenance, artifact hashes, and a **release bundle**
+(artifacts, `SHA256SUMS`, `manifest.json`, `RELEASE_NOTES.md`) that is only created for a `READY`
+build. See [Release & Validation](#-release--validation-engine).
 
 ### 🕸️ Build Dependency Graph
+
 Parses `compile_commands.json` (Rust `parser.rs`) into a layered graph: headers → sources →
 artifact. Inspect nodes for compiler commands; suspicious flags are highlighted.
 
 ### 🔥 Build Profiler
+
 Heatmap timeline of compile time per translation unit, filters, cache/parallel stats, and JSON
 export (`saveJsonReport`).
 
 ### 🌐 Include Analyzer
+
 Surfaces **circular includes**, **heavy headers**, and **unused headers**. Critical-issue
 actions (copy fix snippet, dismiss unused). JSON export.
 
 ### 📦 Binary Size Analyzer
+
 Section treemap, largest object files/libraries, searchable symbol table, build-over-build
 delta (mock data today). JSON map export.
 
+### 🔀 Flag Comparator
+
+Run the same target with two flag sets and compare build time, binary size and warnings, with
+the deltas highlighted. The numbers are **simulated sample data** today; wiring it to real builds
+is on the roadmap.
+
 ### 🧪 Regression Tests
+
 Suite list, sandbox policy, history chart, pass/fail/skip, and streamed logs (mock UI wired for
 desktop events).
 
 ### ⚙️ Settings
+
 Theme, language, default compiler, sandbox limits, webhook placeholders, import/export JSON.
 **Demo / mock mode** for presentations and CI smoke tests without a full toolchain.
 
+**Themes — Dark, Light and System.** The choice applies instantly and is remembered across
+restarts (it is applied before first paint, so there is no dark flash). *System* follows the OS
+and updates live when the OS switches. Light is a full theme, not an inversion: surfaces, text,
+status colors and the neon accents are re-tuned for contrast, and the build graph canvas follows
+along. Under the hood every component uses semantic tokens (`bg-panel`, `bg-field`,
+`bg-console`, `text-slate-*`, …) that `src/index.css` re-points under
+`html[data-theme="light"]` — to add a color, use a token or add it there instead of a raw hex.
+
 ### 🛣️ Coming soon
-- **Flag Comparator (A/B)** — side-by-side flags, time, size, warnings
+
 - **Real ELF/Mach-O parsing** in Rust (replace mock binary/include data)
 - **Live `compile_commands.json` watcher**
 
@@ -160,6 +209,9 @@ graph TD
         BP[Build Profiler]
         IA[Include Analyzer]
         BSA[Binary Size Analyzer]
+        FC[Flag Comparator]
+        RP[Release Pipeline]
+        CC[CMake Commands]
         RT[Regression Tests]
         SET[Settings]
     end
@@ -174,19 +226,39 @@ graph TD
         CMDS[commands.rs · compilers + SHA-256]
         SBX[sandbox.rs · tokio::process + mock]
         PAR[parser.rs · compile_commands.json]
+        REL[release.rs · thin Tauri adapter]
     end
 
-    DASH & CM & BG & BP & IA & BSA & RT & SET --> CMD
+    subgraph Core["rmake-core (no Tauri dependency)"]
+        CSBX[sandbox · timeout, tree kill, env allow-list]
+        PIPE[pipeline · stages, repro, gates]
+        TRI[triage · rule engine]
+        TCH[toolchain · scan / probe]
+        CMT[cmake_tools · validated cmake/ctest/cpack runner]
+        CI[rmake-ci · headless CLI]
+    end
+
+    DASH & CM & BG & BP & IA & BSA & FC & RP & CC & RT & SET --> CMD
     BP & IA & BSA & SET --> DLG
-    CMD --> CMDS & SBX & PAR
+    CMD --> CMDS & SBX & PAR & REL
+    REL --> PIPE & TRI & TCH & CMT
+    PIPE & CMT --> CSBX
+    CI --> PIPE
     SBX --> EVT
-    EVT --> DASH & RT
+    PIPE --> EVT
+    EVT --> DASH & RT & RP
 ```
 
 ### Tauri commands (today)
 
 | Command | Role |
 |---------|------|
+| `scan_toolchains` / `probe_toolchain` | Discover GCC/Clang/LLVM/MLIR/Rust/build tools; probe any path; optional compile-and-run sanity check |
+| `load_pipeline_plan` / `run_release_pipeline` / `cancel_release_pipeline` | Run a pipeline in the sandbox; streams `pipeline-event` |
+| `create_release_bundle` | Assemble the release bundle (refused unless `READY`) |
+| `triage_log` / `read_text_file` | Classify a failure log / read a stage log |
+| `run_cmake_command` | Run one `cmake` / `ctest` / `cpack` command line (validated, sandboxed, 10 min timeout) |
+| `default_pipeline_project` | Locate the bundled `tcs/` sample |
 | `detect_compilers` / `scan_compilers` | Discover toolchains, hash binaries |
 | `execute_build` / `execute_build_command` | Run build, stream logs |
 | `parse_compile_commands` | JSON → graph nodes/edges |
@@ -206,6 +278,7 @@ RMake/
 ├── src/
 │   ├── App.tsx                    # view routing + sidebar
 │   ├── assets/rmake-logo.svg
+│   ├── data/cmakeCommands.ts      # the 107-command CMake/CTest/CPack catalog
 │   ├── lib/
 │   │   ├── tauriBridge.ts         # safe IPC + browser mocks
 │   │   └── saveJsonReport.ts      # export (dialog + download)
@@ -216,16 +289,144 @@ RMake/
 │       ├── BuildProfiler.tsx
 │       ├── IncludeAnalyzer.tsx
 │       ├── BinarySizeAnalyzer.tsx
+│       ├── FlagComparator.tsx
+│       ├── ReleasePipeline.tsx     # release & validation cockpit
+│       ├── CmakeCommands.tsx       # CMake/CTest/CPack reference + runner
 │       ├── RegressionTests.tsx
 │       └── Settings.tsx
-└── src-tauri/
-    └── src/
-        ├── main.rs
-        ├── lib.rs
-        ├── commands.rs             # compilers, builds, write_text_file
-        ├── sandbox.rs              # sandboxed / mock execution
-        └── parser.rs               # compile_commands → graph
+├── src-tauri/
+│   └── src/
+│       ├── main.rs
+│       ├── lib.rs
+│       ├── commands.rs             # compilers, builds, write_text_file
+│       ├── release.rs              # IPC adapter for rmake-core
+│       ├── sandbox.rs              # sandboxed / mock execution (legacy demo path)
+│       └── parser.rs               # compile_commands → graph
+├── rmake-core/                     # engine: sandbox, pipeline, repro, gates, release, triage,
+│   └── src/                        #   toolchain, cmake_tools (+ the headless `rmake-ci` binary)
+└── tcs/                            # fictional "TCS" AI-compiler stack to release & validate
+    ├── python/tcsc/                #   compiler: text model → MLIR-style IR → binary image
+    ├── python/tcs_sdk/             #   SDK: image reader, reference interpreter, golden tooling
+    ├── runtime/                    #   tcsrt: Rust runtime that executes images
+    ├── models/ golden/ tests/      #   inputs, pinned outputs, test suites
+    ├── packaging/ CMakeLists.txt   #   launchers, ctest labels, CPack TGZ+ZIP
+    └── rmake.pipeline.json         #   the release contract (stages, repro, gates)
 ```
+
+---
+
+## ⌨️ CMake Commands runner
+
+The **CMake Commands** tab (`src/data/cmakeCommands.ts` + `src/components/CmakeCommands.tsx`) is
+a catalog, not a terminal. Safety rules enforced in `rmake-core/src/cmake_tools.rs` and
+unit-tested:
+
+- The program must be a bare `cmake`, `ctest` or `cpack` name — no paths, no `rm`, nothing else.
+- The line is split with shell-word rules and executed **without a shell**; `;`, `&&`, `|` and `>`
+  are just arguments.
+- A command that still contains an unfilled `<placeholder>` is refused.
+- Runs use the sandbox runner: scrubbed environment, 10-minute timeout with whole-tree kill,
+  2 MiB output cap. Commands that delete files ask for confirmation first.
+
+It runs only in the desktop app (`run_cmake_command`); in the browser preview you can still
+search and copy. Flags in the catalog were checked against CMake 4.0.3; 33 commands carry a
+"since" badge with the CMake version that introduced the flag.
+
+---
+
+## 📦 Release & Validation Engine
+
+RMake can act as the **release and validation cockpit for a compiler toolchain**. The repository
+ships a self-contained, fictional stack to practise on — **TCS**: a small compiler turns a text
+model into a deterministic binary image, and a runtime executes it. Nothing talks to a real
+accelerator; the point is the engineering *around* the compiler.
+
+### The three packaged pieces
+
+| Piece | Language | What it does |
+|-------|----------|--------------|
+| `tcsc` — compiler | Python (stdlib only) | Parses `.tcsm` models, emits **MLIR-style IR** (generic op syntax, `verify` / `fuse-dense-relu` / `dce` passes, `O0` / `O1`) and a **deterministic image** (canonical metadata, SHA-256 footer = image id) |
+| `tcsrt` — runtime | Rust | Validates and executes images; reports output, instruction count and simulated cycles; rejects corrupt images with distinct exit codes |
+| `tcs` — SDK | Python (stdlib only) | Independent image reader and **reference interpreter**, `inspect` / `verify` / `run`, and **golden-output** tooling |
+
+### Run it
+
+```bash
+# Headless, exactly what CI runs (from the repo root):
+cargo build --release --manifest-path rmake-core/Cargo.toml
+./rmake-core/target/release/rmake-ci run --project tcs --release
+```
+
+Or open **Release Pipeline** in the desktop app. Requirements for the sample: CMake ≥ 3.20, Ninja,
+Rust (stable), Python ≥ 3.10. `mlir-opt` is optional: when found, every emitted `.mlir` is also
+parsed by LLVM's MLIR.
+
+### What a run does
+
+1. **Stages** from `rmake.pipeline.json` (argv arrays, never shell strings; `{src}` `{build}`
+   `{dist}` `{version}` placeholders): configure → build → `unit` / `golden` / `differential`
+   test labels → CPack TGZ+ZIP → **smoke-test the extracted package** using only shipped files.
+2. **Reproducibility**: the compiler output (16 files: images + MLIR, `O0` and `O1`) is built
+   *twice* with different working directory, `TZ`, `LC_ALL` and `PYTHONHASHSEED`, then compared
+   byte-for-byte.
+3. **Qualification gates** define "ready": stages passed, zero golden drift (only counts as
+   evidence if the stage actually ran), reproducibility, package verified, artifacts present,
+   time budget. Any failing gate → `NOT READY`.
+4. **Triage** of every failing stage (below), **toolchain provenance** (version + SHA-256 of each
+   tool used) and artifact hashes in `report.json`.
+5. **Release bundle** (`--release` / button): artifacts, `SHA256SUMS` (verifiable with
+   `sha256sum -c`), `manifest.json`, `RELEASE_NOTES.md` drafted from `git log` (grouped by
+   conventional-commit type) plus the gate table. **Refused unless the verdict is `READY`.**
+
+### The sandbox
+
+| Control | `process` mode (default) | `docker` mode |
+|---------|--------------------------|---------------|
+| Environment | allow-list only; everything else dropped | per-stage `-e` only |
+| Timeout | wall-clock, kills the **whole process tree** | same + `docker rm -f` |
+| Output cap | yes (default 16 MiB) | yes |
+| Cancel | cooperative flag, tree kill | same |
+| Filesystem isolation | **no** (host paths visible) | only the project dir is mounted |
+| Network isolation | **no** | `--network none` |
+
+Be precise about what this means: `process` mode is **hygiene, not isolation**. Use `docker` mode
+(`"sandbox": {"mode": "docker", "image": "…"}`) when you need an isolation boundary.
+
+### The triage "agent"
+
+A **deterministic rule engine** (`rmake-core/src/triage.rs`), not an LLM — chosen on purpose so
+its output is reproducible, unit-tested and auditable. It reads logs (gcc/clang diagnostics, linker
+errors, CMake/ninja/ctest, Python tracebacks, Rust errors, TCS compiler/golden/smoke messages,
+timeouts, missing tools, disk/network/OOM), **separates symptoms from the probable root cause**
+(e.g. ctest's "1 test failed" is a symptom of the golden mismatch printed above it) and suggests a
+next step and a regression test. Its `Finding` shape is the contract an LLM-backed agent would also
+need to satisfy; such output should go through the same gates as everything else.
+
+### Demonstrated failure drills
+
+All of these were run for real against a scratch copy of `tcs/`:
+
+| Induced fault | Result |
+|---------------|--------|
+| One golden output value changed | `NOT READY`; triage names the model, the exact input vector and expected vs actual |
+| Compiler regression (LCG constant) | unit stage fails; triage points at `test_lcg_is_pinned`; later stages skipped |
+| Required tool missing | stage fails fast; triage: `missing-tool` |
+| Hung stage (timeout 2 s) | process tree killed after ~2 s; triage: `timeout` |
+| Corrupt golden file | `GOLDEN MISMATCH … unreadable-golden-file`, not a traceback |
+
+### Honest limits
+
+- The TCS "hardware" is a simulator; cycle counts are a model, not measurements.
+- LLVM lowering is **not** implemented. The IR is MLIR-*style* text; it is parsed by real
+  `mlir-opt` only when that tool is installed (`--allow-unregistered-dialect`, since `tcs.*` ops
+  have no registered dialect). The emitted IR has **not yet been checked against a real
+  `mlir-opt`** in the development environment (none installed); the CI job installs it on Linux
+  and will tell you.
+- Docker mode requires a running Docker daemon and an image containing the stages' tools; it is
+  implemented but was **not exercised** in the development environment (no daemon available).
+- Reproducibility covers the compiler's outputs. The Rust runtime binary and the archives are not
+  claimed bit-reproducible (timestamps, absolute paths, toolchain differences).
+- Windows `process` mode has no network or filesystem isolation.
 
 ---
 
@@ -249,8 +450,8 @@ workflows.
 
 | Phase | Items |
 |-------|--------|
-| **Now (MVP)** | Dashboard, compilers, graph, profiler, include/binary analyzers, regression UI, settings, mock mode |
-| **Next** | Flag Comparator, live compile timings, include graph from real scans |
+| **Now** | Dashboard, compiler manager (probe any compiler), graph, profiler, include/binary analyzers, flag comparator, **release & validation pipeline** (sandbox, reproducibility, gates, release bundle, triage), TCS sample stack, headless `rmake-ci`, CI workflow, **CMake Commands** reference + runner |
+| **Next** | LLVM lowering for TCS, LLM-backed triage / release-note agent behind the same gates, signed hash registry for compilers, live compile timings, include graph from real scans |
 | **Later** | ELF/Mach-O via `object`/`goblin`, `compile_commands` watcher, GitHub/GitLab CI reporters, Nix/DevShell checks, plugin API |
 
 ---
@@ -279,6 +480,7 @@ git checkout -b feature/your-idea
 npm install
 npm run build
 cargo check --manifest-path src-tauri/Cargo.toml
+cargo test --manifest-path rmake-core/Cargo.toml   # 33 tests
 
 # 4. Commit
 git add -A
@@ -291,7 +493,7 @@ git push -u origin feature/your-idea
 
 Replace `feature/your-idea` with a short slug (e.g. `feature/include-analyzer-fixes`).
 
-**Checks before PR:** `npm run build`, `cargo check`, screenshots for UI changes, no secrets in the diff.
+**Checks before PR:** `npm run build`, `cargo check`, `cargo test` (rmake-core), screenshots for UI changes, no secrets in the diff.
 
 ---
 

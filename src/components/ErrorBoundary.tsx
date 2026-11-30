@@ -22,7 +22,7 @@ export class ErrorBoundary extends Component<Props, State> {
   render() {
     if (this.state.error) {
       return (
-        <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#0a0e17] p-8 text-center text-slate-200">
+        <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-surface p-8 text-center text-slate-200">
           <h1 className="text-xl font-semibold text-red-400">Something went wrong</h1>
           <p className="max-w-lg font-mono text-sm text-slate-400">
             {this.state.error.message}

@@ -44,10 +44,12 @@ export interface SandboxConfig {
 export type AppView =
   | "dashboard"
   | "compilers"
+  | "cmake-commands"
   | "build-graph"
   | "build-profiler"
   | "include-analyzer"
   | "binary-analyzer"
   | "flag-comparator"
+  | "release-pipeline"
   | "regression"
   | "settings";

@@ -7,9 +7,26 @@
     <link rel="apple-touch-icon" href="/favicon-32.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>RMake</title>
+    <script>
+      // Apply the saved theme before first paint (no dark flash). Mirrors settingsStore.ts.
+      (function () {
+        try {
+          var pref = localStorage.getItem("rmake.theme.v1");
+          var dark =
+            pref === "light"
+              ? false
+              : pref === "dark"
+                ? true
+                : !window.matchMedia || window.matchMedia("(prefers-color-scheme: dark)").matches;
+          if (pref !== "light" && pref !== "dark" && pref !== "system") dark = true;
+          document.documentElement.dataset.theme = dark ? "dark" : "light";
+          document.documentElement.style.colorScheme = dark ? "dark" : "light";
+        } catch (e) {}
+      })();
+    </script>
   </head>
 
-  <body class="bg-[#0a0e17] text-slate-200 antialiased">
+  <body class="antialiased">
     <div id="root" class="min-h-screen"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

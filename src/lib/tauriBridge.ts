@@ -4,6 +4,7 @@
  */
 import type { BuildGraph } from "../types/graph";
 import type { BuildResult, CompilerInfo } from "../types/compiler";
+import { DEMO_PLAN, DEMO_REPORT, DEMO_TOOLS } from "./releaseDemo";
 
 declare global {
   interface Window {
@@ -68,6 +69,19 @@ async function mockInvoke<T>(cmd: string, _args?: Record<string, unknown>): Prom
         binary_hash: "sha256:demo…",
       } satisfies BuildResult as T;
     }
+    case "default_pipeline_project":
+      return DEMO_PLAN.project as T;
+    case "load_pipeline_plan":
+      return DEMO_PLAN as T;
+    case "run_release_pipeline":
+      await new Promise((r) => setTimeout(r, 600));
+      return DEMO_REPORT as T;
+    case "cancel_release_pipeline":
+      return false as T;
+    case "create_release_bundle":
+      return `${DEMO_PLAN.project}/.rmake/dist/release-${DEMO_PLAN.version}` as T;
+    case "scan_toolchains":
+      return DEMO_TOOLS as T;
     case "default_compile_commands_path":
       return "/public/mock-compile_commands.json" as T;
     case "parse_compile_commands":

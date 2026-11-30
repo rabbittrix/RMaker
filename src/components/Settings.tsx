@@ -243,7 +243,7 @@ export function Settings() {
           <button
             type="button"
             onClick={handleImport}
-            className="flex items-center gap-2 rounded-lg border border-surface-border bg-[#07070c] px-4 py-2 text-sm text-slate-400 transition-all hover:border-slate-600"
+            className="flex items-center gap-2 rounded-lg border border-surface-border bg-field px-4 py-2 text-sm text-slate-400 transition-all hover:border-slate-600"
           >
             <Upload className="h-4 w-4" />
             Import
@@ -251,7 +251,7 @@ export function Settings() {
           <button
             type="button"
             onClick={handleExport}
-            className="flex items-center gap-2 rounded-lg border border-surface-border bg-[#07070c] px-4 py-2 text-sm text-slate-400 transition-all hover:border-slate-600"
+            className="flex items-center gap-2 rounded-lg border border-surface-border bg-field px-4 py-2 text-sm text-slate-400 transition-all hover:border-slate-600"
           >
             <Download className="h-4 w-4" />
             Export
@@ -259,7 +259,7 @@ export function Settings() {
           <button
             type="button"
             onClick={handleReset}
-            className="flex items-center gap-2 rounded-lg border border-surface-border bg-[#07070c] px-4 py-2 text-sm text-slate-400 transition-all hover:border-slate-600"
+            className="flex items-center gap-2 rounded-lg border border-surface-border bg-field px-4 py-2 text-sm text-slate-400 transition-all hover:border-slate-600"
           >
             <RotateCcw className="h-4 w-4" />
             Reset
@@ -287,9 +287,9 @@ export function Settings() {
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Search settings… (Ctrl+K)"
-          className="w-full rounded-lg border border-cyan-900/30 bg-[#0a0a0f] py-3 pl-10 pr-20 text-white placeholder-slate-500 transition-all focus:border-neon-cyan/50 focus:outline-none"
+          className="w-full rounded-lg border border-cyan-900/30 bg-panel py-3 pl-10 pr-20 text-white placeholder-slate-500 transition-all focus:border-neon-cyan/50 focus:outline-none"
         />
-        <kbd className="absolute right-3 top-1/2 -translate-y-1/2 rounded border border-surface-border bg-[#07070c] px-2 py-0.5 font-mono text-xs text-slate-500">
+        <kbd className="absolute right-3 top-1/2 -translate-y-1/2 rounded border border-surface-border bg-field px-2 py-0.5 font-mono text-xs text-slate-500">
           ⌘K
         </kbd>
       </div>
@@ -298,7 +298,7 @@ export function Settings() {
         <div className="lg:col-span-3">
           <motion.div
             layout
-            className="sticky top-6 rounded-lg border border-cyan-900/30 bg-[#0a0a0f] p-2"
+            className="sticky top-6 rounded-lg border border-cyan-900/30 bg-panel p-2"
           >
             {visibleSections.map((section) => {
               const Icon = section.icon;
@@ -311,7 +311,7 @@ export function Settings() {
                   className={`mb-1 flex w-full items-center gap-3 rounded-lg border px-3 py-3 text-left transition-all ${
                     isActive
                       ? "border-neon-cyan/30 bg-neon-cyan/10"
-                      : "border-transparent hover:border-surface-border hover:bg-[#07070c]"
+                      : "border-transparent hover:border-surface-border hover:bg-field"
                   }`}
                 >
                   <Icon
@@ -436,7 +436,7 @@ function GeneralSection({
                   className={`flex items-center gap-2 rounded-lg border px-4 py-2 text-sm transition-all ${
                     settings.theme === opt.value
                       ? "border-neon-cyan/50 bg-neon-cyan/10 text-neon-cyan"
-                      : "border-surface-border bg-[#07070c] text-slate-400 hover:border-slate-600"
+                      : "border-surface-border bg-field text-slate-400 hover:border-slate-600"
                   }`}
                 >
                   <Icon className="h-4 w-4" />
@@ -453,7 +453,7 @@ function GeneralSection({
           <select
             value={settings.language}
             onChange={(e) => updateSetting("language", e.target.value)}
-            className="rounded-lg border border-surface-border bg-[#07070c] px-3 py-2 text-sm text-white"
+            className="rounded-lg border border-surface-border bg-field px-3 py-2 text-sm text-white"
           >
             <option value="en-US">English (US)</option>
             <option value="pt-BR">Português (BR)</option>
@@ -553,7 +553,7 @@ function CompilersSection({
           <select
             value={settings.defaultCompiler}
             onChange={(e) => updateSetting("defaultCompiler", e.target.value)}
-            className="rounded-lg border border-surface-border bg-[#07070c] px-3 py-2 text-sm text-white"
+            className="rounded-lg border border-surface-border bg-field px-3 py-2 text-sm text-white"
           >
             <option value="rustc">Rustc (Rust)</option>
             <option value="gcc">GCC (GNU)</option>
@@ -579,12 +579,12 @@ function CompilersSection({
                     [name]: e.target.value,
                   })
                 }
-                className="w-full max-w-md rounded-lg border border-surface-border bg-[#07070c] px-3 py-2 font-mono text-sm text-white focus:border-neon-cyan/50 focus:outline-none sm:w-96"
+                className="w-full max-w-md rounded-lg border border-surface-border bg-field px-3 py-2 font-mono text-sm text-white focus:border-neon-cyan/50 focus:outline-none sm:w-96"
               />
               <button
                 type="button"
                 onClick={() => void browseCompiler(name)}
-                className="rounded-lg border border-surface-border bg-[#07070c] px-3 py-2 text-xs text-slate-400 hover:border-slate-600"
+                className="rounded-lg border border-surface-border bg-field px-3 py-2 text-xs text-slate-400 hover:border-slate-600"
               >
                 Browse
               </button>
@@ -599,7 +599,7 @@ function CompilersSection({
             <motion.div
               layout
               key={tc.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-surface-border bg-[#07070c] p-3"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-surface-border bg-field p-3"
             >
               <div className="flex items-center gap-3">
                 <Terminal className="h-4 w-4 text-neon-cyan" />
@@ -669,7 +669,7 @@ function SecuritySection({
                 className={`rounded-lg border px-4 py-2 text-sm capitalize transition-all ${
                   settings.sandboxFilesystem === mode
                     ? "border-neon-purple/50 bg-neon-purple/10 text-neon-purple"
-                    : "border-surface-border bg-[#07070c] text-slate-400 hover:border-slate-600"
+                    : "border-surface-border bg-field text-slate-400 hover:border-slate-600"
                 }`}
               >
                 {mode}
@@ -695,7 +695,7 @@ function SecuritySection({
                   Number.parseInt(e.target.value, 10) || 30,
                 )
               }
-              className="w-24 rounded-lg border border-surface-border bg-[#07070c] px-3 py-2 text-sm text-white focus:border-neon-cyan/50 focus:outline-none"
+              className="w-24 rounded-lg border border-surface-border bg-field px-3 py-2 text-sm text-white focus:border-neon-cyan/50 focus:outline-none"
             />
             <span className="text-sm text-slate-500">seconds</span>
           </div>
@@ -707,7 +707,7 @@ function SecuritySection({
           <select
             value={settings.sandboxMemory}
             onChange={(e) => updateSetting("sandboxMemory", e.target.value)}
-            className="rounded-lg border border-surface-border bg-[#07070c] px-3 py-2 text-sm text-white"
+            className="rounded-lg border border-surface-border bg-field px-3 py-2 text-sm text-white"
           >
             <option value="256MB">256 MB</option>
             <option value="512MB">512 MB</option>
@@ -728,7 +728,7 @@ function SecuritySection({
             }
             min={1}
             max={32}
-            className="w-24 rounded-lg border border-surface-border bg-[#07070c] px-3 py-2 text-sm text-white focus:border-neon-cyan/50 focus:outline-none"
+            className="w-24 rounded-lg border border-surface-border bg-field px-3 py-2 text-sm text-white focus:border-neon-cyan/50 focus:outline-none"
           />
         </SettingRow>
       </SettingsCard>
@@ -755,7 +755,7 @@ function SecuritySection({
                 </button>
                 <button
                   type="button"
-                  className="rounded-lg border border-surface-border bg-[#07070c] px-3 py-1.5 text-xs text-slate-400 hover:border-slate-600"
+                  className="rounded-lg border border-surface-border bg-field px-3 py-1.5 text-xs text-slate-400 hover:border-slate-600"
                 >
                   View History
                 </button>
@@ -821,7 +821,7 @@ function BuildSection({
             type="text"
             value={settings.buildCacheDir}
             onChange={(e) => updateSetting("buildCacheDir", e.target.value)}
-            className="w-full max-w-md rounded-lg border border-surface-border bg-[#07070c] px-3 py-2 font-mono text-sm text-white focus:border-neon-cyan/50 focus:outline-none sm:w-96"
+            className="w-full max-w-md rounded-lg border border-surface-border bg-field px-3 py-2 font-mono text-sm text-white focus:border-neon-cyan/50 focus:outline-none sm:w-96"
           />
         </SettingRow>
       </SettingsCard>
@@ -921,7 +921,7 @@ function NotificationsSection({
               type="email"
               value={settings.emailRecipient}
               onChange={(e) => updateSetting("emailRecipient", e.target.value)}
-              className="w-full max-w-md rounded-lg border border-surface-border bg-[#07070c] px-3 py-2 text-sm text-white focus:border-neon-cyan/50 focus:outline-none sm:w-96"
+              className="w-full max-w-md rounded-lg border border-surface-border bg-field px-3 py-2 text-sm text-white focus:border-neon-cyan/50 focus:outline-none sm:w-96"
             />
           </SettingRow>
         )}
@@ -991,12 +991,12 @@ function AboutSection() {
         </div>
       </div>
 
-      <div className="rounded-lg border border-cyan-900/30 bg-[#0a0a0f] p-6">
+      <div className="rounded-lg border border-cyan-900/30 bg-panel p-6">
         <h3 className="mb-4 flex items-center gap-2 font-bold text-white">
           <Users className="h-5 w-5 text-neon-cyan" />
           Author & Contact
         </h3>
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-surface-border bg-[#07070c] p-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-surface-border bg-field p-3">
           <div className="flex items-center gap-3">
             <motion.div
               layout
@@ -1022,7 +1022,7 @@ function AboutSection() {
         </div>
       </div>
 
-      <div className="rounded-lg border border-purple-900/30 bg-[#0a0a0f] p-6">
+      <div className="rounded-lg border border-purple-900/30 bg-panel p-6">
         <h3 className="mb-4 flex items-center gap-2 font-bold text-white">
           <FileText className="h-5 w-5 text-neon-purple" />
           License
@@ -1052,7 +1052,7 @@ function AboutSection() {
         </div>
       </div>
 
-      <div className="rounded-lg border border-cyan-900/30 bg-[#0a0a0f] p-6">
+      <div className="rounded-lg border border-cyan-900/30 bg-panel p-6">
         <h3 className="mb-4 flex items-center gap-2 font-bold text-white">
           <Layers className="h-5 w-5 text-neon-cyan" />
           Technology Stack
@@ -1068,7 +1068,7 @@ function AboutSection() {
           ].map((tech) => (
             <div
               key={tech.name}
-              className="rounded-lg border border-surface-border bg-[#07070c] p-3"
+              className="rounded-lg border border-surface-border bg-field p-3"
             >
               <div className="text-sm font-medium text-white">{tech.name}</div>
               <div className="text-xs text-slate-500">{tech.desc}</div>
@@ -1121,7 +1121,7 @@ function SettingsCard({
   children: ReactNode;
 }) {
   return (
-    <div className="rounded-lg border border-cyan-900/30 bg-[#0a0a0f] p-6">
+    <div className="rounded-lg border border-cyan-900/30 bg-panel p-6">
       <h3 className="mb-4 flex items-center gap-2 font-bold text-white">
         <Icon className="h-4 w-4 text-neon-cyan" />
         {title}
@@ -1202,7 +1202,7 @@ function ToggleRow({
         }`}
       >
         <span
-          className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-md transition-all ${
+          className={`absolute top-0.5 h-5 w-5 rounded-full bg-[#fff] shadow-md transition-all ${
             value ? "left-[22px]" : "left-0.5"
           }`}
         />
@@ -1228,12 +1228,12 @@ function SecretInput({
         type={revealed ? "text" : "password"}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="flex-1 rounded-lg border border-surface-border bg-[#07070c] px-3 py-2 font-mono text-sm text-white focus:border-neon-cyan/50 focus:outline-none"
+        className="flex-1 rounded-lg border border-surface-border bg-field px-3 py-2 font-mono text-sm text-white focus:border-neon-cyan/50 focus:outline-none"
       />
       <button
         type="button"
         onClick={onToggle}
-        className="rounded-lg border border-surface-border bg-[#07070c] px-3 py-2 text-slate-400 hover:border-slate-600"
+        className="rounded-lg border border-surface-border bg-field px-3 py-2 text-slate-400 hover:border-slate-600"
         aria-label={revealed ? "Hide secret" : "Show secret"}
       >
         {revealed ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}

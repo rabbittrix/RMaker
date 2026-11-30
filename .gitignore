@@ -22,3 +22,11 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# RMake pipeline output and build trees
+.rmake/
+tcs/build/
+tcs/runtime/target/
+rmake-core/target/
+__pycache__/
+*.pyc

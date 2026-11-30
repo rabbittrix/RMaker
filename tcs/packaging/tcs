@@ -1,0 +1,5 @@
+#!/bin/sh
+# tcs (SDK CLI) launcher (installed layout: bin/ + lib/python/)
+here="$(cd "$(dirname "$0")" && pwd)"
+PYTHONPATH="$here/../lib/python${PYTHONPATH:+:$PYTHONPATH}" PYTHONDONTWRITEBYTECODE=1 \
+  exec "${TCS_PYTHON:-python3}" -m tcs_sdk "$@"

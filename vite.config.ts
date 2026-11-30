@@ -46,7 +46,14 @@ export default defineConfig(() => ({
       : undefined,
     watch: {
       // 3. tell Vite to ignore watching `src-tauri`
-      ignored: ["**/src-tauri/**"],
+      // Pipeline runs write thousands of files under `.rmake/` and Cargo `target/` dirs.
+      ignored: [
+        "**/src-tauri/**",
+        "**/rmake-core/**",
+        "**/tcs/**",
+        "**/.rmake/**",
+        "**/target/**",
+      ],
     },
   },
 }));

@@ -256,7 +256,7 @@ export function BuildProfiler() {
             className={`rounded-lg border px-3 py-1.5 text-sm font-medium transition-all ${
               filterLang === lang
                 ? "border-orange-500/50 bg-orange-500/20 text-orange-400"
-                : "border-surface-border bg-[#07070c] text-slate-400 hover:border-slate-600"
+                : "border-surface-border bg-field text-slate-400 hover:border-slate-600"
             }`}
           >
             {lang}
@@ -272,7 +272,7 @@ export function BuildProfiler() {
             className={`rounded-lg border px-3 py-1.5 text-sm font-medium capitalize transition-all ${
               sortBy === s
                 ? "border-neon-cyan/50 bg-neon-cyan/20 text-neon-cyan"
-                : "border-surface-border bg-[#07070c] text-slate-400 hover:border-slate-600"
+                : "border-surface-border bg-field text-slate-400 hover:border-slate-600"
             }`}
           >
             {s}
@@ -280,7 +280,7 @@ export function BuildProfiler() {
         ))}
       </div>
 
-      <div className="rounded-lg border border-cyan-900/30 bg-[#0a0a0f] p-6">
+      <div className="rounded-lg border border-cyan-900/30 bg-panel p-6">
         <h3 className="mb-4 flex items-center gap-2 font-bold text-white">
           <BarChart3 className="h-5 w-5 text-neon-cyan" />
           Compilation Time per File
@@ -322,7 +322,7 @@ export function BuildProfiler() {
                 </motion.div>
                 <motion.div
                   layout
-                  className="h-2 overflow-hidden rounded-full border border-surface-border bg-[#07070c]"
+                  className="h-2 overflow-hidden rounded-full border border-surface-border bg-field"
                 >
                   <motion.div
                     initial={{ width: 0 }}
@@ -337,7 +337,7 @@ export function BuildProfiler() {
         </motion.div>
       </div>
 
-      <div className="rounded-lg border border-purple-900/30 bg-[#0a0a0f] p-6">
+      <div className="rounded-lg border border-purple-900/30 bg-panel p-6">
         <h3 className="mb-4 flex items-center gap-2 font-bold text-white">
           <Zap className="h-5 w-5 text-neon-purple" />
           Parallel Build Timeline (4 cores)
@@ -348,7 +348,7 @@ export function BuildProfiler() {
               <div className="w-16 font-mono text-xs text-slate-500">
                 Core {core}
               </div>
-              <div className="relative h-8 flex-1 overflow-hidden rounded border border-surface-border bg-[#07070c]">
+              <div className="relative h-8 flex-1 overflow-hidden rounded border border-surface-border bg-field">
                 {sortedFiles.slice(core * 2, core * 2 + 3).map((file, i) => {
                   const width = (file.compileTimeMs / totalCompileTime) * 100 * 4;
                   const left = i * 25 + core * 5;
@@ -396,7 +396,7 @@ function StatCard({
   return (
     <motion.div
       layout
-      className={`rounded-lg border bg-[#0a0a0f] p-4 ${border}`}
+      className={`rounded-lg border bg-panel p-4 ${border}`}
     >
       <div className="mb-2 flex items-center gap-2 text-sm text-slate-400">
         {icon}

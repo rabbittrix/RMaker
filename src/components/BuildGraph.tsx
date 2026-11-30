@@ -343,8 +343,8 @@ function mapToFlow(
         height: 22,
       },
       label: e.kind,
-      labelStyle: { fill: "#9ca3af", fontSize: 11, fontWeight: 600 },
-      labelBgStyle: { fill: "#0a0a0f", fillOpacity: 0.92 },
+      labelStyle: { fill: "var(--rf-label-text)", fontSize: 11, fontWeight: 600 },
+      labelBgStyle: { fill: "var(--rf-label-bg)", fillOpacity: 0.92 },
       labelBgPadding: [8, 4] as [number, number],
       labelBgBorderRadius: 4,
     };
@@ -379,7 +379,7 @@ function CustomNode({
       />
       {hasWarnings && (
         <div className="absolute -right-3 -top-3 flex h-7 w-7 animate-pulse items-center justify-center rounded-full bg-red-500 shadow-lg">
-          <AlertTriangle className="h-4 w-4 text-white" />
+          <AlertTriangle className="h-4 w-4 text-[#fff]" />
         </div>
       )}
       <div className={`mb-2 font-mono text-xs font-semibold uppercase ${palette.text}`}>
@@ -444,7 +444,7 @@ function InputMono({
 }) {
   return (
     <div
-      className={`break-all rounded-lg border border-surface-border bg-[#07070c] p-3 font-mono text-xs ${className}`}
+      className={`break-all rounded-lg border border-surface-border bg-field p-3 font-mono text-xs ${className}`}
     >
       {children}
     </div>
@@ -475,7 +475,7 @@ function NodeDetailPanel({
       initial={{ x: 24, opacity: 0 }}
       animate={{ x: 0, opacity: 1 }}
       exit={{ x: 24, opacity: 0 }}
-      className="flex w-full max-w-md shrink-0 flex-col border-l border-cyan-900/30 bg-[#0a0a0f] shadow-2xl"
+      className="flex w-full max-w-md shrink-0 flex-col border-l border-cyan-900/30 bg-panel shadow-2xl"
     >
       <div className="flex items-start justify-between border-b border-surface-border p-5">
         <div className="min-w-0 pr-2">
@@ -808,7 +808,7 @@ function GraphCanvas({
                 className={`inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors ${
                   langFilter === lang
                     ? "border-cyan-500/50 bg-cyan-500/20 text-cyan-400"
-                    : "border-surface-border bg-[#07070c] text-slate-400 hover:border-slate-600"
+                    : "border-surface-border bg-field text-slate-400 hover:border-slate-600"
                 }`}
               >
                 <Filter className="h-3 w-3" />
@@ -859,7 +859,7 @@ function GraphCanvas({
 
       <motion.div
         layout
-        className={`flex min-h-0 overflow-hidden rounded-xl border border-cyan-900/30 bg-[#0a0a0f] ${
+        className={`flex min-h-0 overflow-hidden rounded-xl border border-cyan-900/30 bg-panel ${
           embedded ? "flex-1" : ""
         }`}
         style={{ height: embedded ? undefined : canvasHeight }}
@@ -898,7 +898,7 @@ function GraphCanvas({
             edgesFocusable={false}
             className="touch-none"
           >
-            <Background color="#1e293b" gap={24} size={2} />
+            <Background color="var(--rf-dot)" gap={24} size={2} />
             <Controls showInteractive={false} className="!border-surface-border !bg-surface-elevated" />
           </ReactFlow>
         </div>

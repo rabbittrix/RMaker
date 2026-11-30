@@ -1,0 +1,16 @@
+# Edge case: an unused branch the dead-code-elimination pass must remove
+# without changing the observable result.
+model dead_code
+target tcs-sim-v0
+
+input x : i8[6]
+
+weights w  : i8[2,6] = lcg(seed=31, range=-5..5)
+bias    b  : i32[2]  = [3, -3]
+weights wd : i8[9,6] = lcg(seed=32, range=-5..5)
+bias    bd : i32[9]  = zeros
+
+unused = dense(x, wd, bd, shift=1)
+y      = dense(x, w, b, shift=1)
+
+output y

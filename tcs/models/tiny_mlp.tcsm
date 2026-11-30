@@ -1,0 +1,17 @@
+# Two-layer MLP: 4 -> 8 -> 3, argmax head. Exercises dense+relu fusion.
+model tiny_mlp
+target tcs-sim-v0
+
+input x : i8[4]
+
+weights w1 : i8[8,4] = lcg(seed=11, range=-8..8)
+bias    b1 : i32[8]  = lcg(seed=12, range=-16..16)
+weights w2 : i8[3,8] = lcg(seed=13, range=-8..8)
+bias    b2 : i32[3]  = zeros
+
+h1 = dense(x, w1, b1, shift=2)
+a1 = relu(h1)
+h2 = dense(a1, w2, b2, shift=2)
+y  = argmax(h2)
+
+output y

@@ -1,0 +1,116 @@
+# Release & validation for the TCS sample toolchain, driven by RMake's own headless engine.
+# The same `rmake-ci` binary the desktop app embeds runs the pipeline in tcs/rmake.pipeline.json:
+# configure, build, unit/golden/differential tests, CPack packaging, package smoke test,
+# byte-for-byte reproducibility, then qualification gates. A bundle is only produced when READY.
+name: TCS release validation
+
+on:
+  push:
+    branches: [main, master, "feature/**"]
+    paths: ["tcs/**", "rmake-core/**", ".github/workflows/tcs-release.yml"]
+  pull_request:
+    branches: [main, master]
+    paths: ["tcs/**", "rmake-core/**", ".github/workflows/tcs-release.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  core:
+    name: rmake-core unit tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@stable
+      - name: cargo test (sandbox, triage, toolchain probing, pipeline helpers)
+        working-directory: rmake-core
+        run: cargo test --locked
+
+  validate:
+    name: validate + package (${{ matrix.os }}, py${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    needs: core
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, python: "3.10" }
+          - { os: ubuntu-latest, python: "3.12" }
+          - { os: windows-latest, python: "3.12" }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # release notes read git history and tags
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Build tools (Ninja via pip works on every runner)
+        run: python -m pip install --upgrade ninja
+
+      - name: MLIR tools (optional; the pipeline skips the MLIR stage if absent)
+        if: runner.os == 'Linux'
+        continue-on-error: true
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mlir-19-tools
+          echo "/usr/lib/llvm-19/bin" >> "$GITHUB_PATH"
+
+      - name: Build rmake-ci
+        run: cargo build --release --locked --manifest-path rmake-core/Cargo.toml
+
+      - name: Run the release pipeline
+        id: pipeline
+        run: |
+          set -o pipefail
+          ./rmake-core/target/release/rmake-ci run --project tcs --release --quiet 2>&1 | tee pipeline.log
+
+      - name: Triage failure into the job summary
+        if: failure()
+        run: |
+          {
+            echo "## Pipeline failed - automated triage"
+            ./rmake-core/target/release/rmake-ci triage pipeline.log || true
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Summarize gates
+        if: always()
+        run: |
+          {
+            echo "## Qualification (${{ matrix.os }}, py${{ matrix.python }})"
+            grep -E '^(VERDICT|   gate )' pipeline.log || true
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload release bundle
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tcs-release-${{ matrix.os }}-py${{ matrix.python }}
+          path: tcs/.rmake/dist/release-*/
+          if-no-files-found: error
+
+      - name: Upload run reports and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tcs-run-logs-${{ matrix.os }}-py${{ matrix.python }}
+          path: |
+            tcs/.rmake/runs/
+            pipeline.log
+          if-no-files-found: warn

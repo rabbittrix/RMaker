@@ -3056,6 +3056,7 @@ dependencies = [
  "hex",
  "rayon",
  "regex",
+ "rmake-core",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -3066,6 +3067,19 @@ dependencies = [
  "tauri-plugin-opener",
  "thiserror 2.0.21",
  "tokio",
+ "which",
+]
+
+[[package]]
+name = "rmake-core"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "regex",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "shell-words",
  "which",
 ]
 

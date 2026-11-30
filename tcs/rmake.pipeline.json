@@ -1,0 +1,124 @@
+{
+  "name": "tcs-toolchain",
+  "version_file": "VERSION",
+  "sandbox": {
+    "mode": "process",
+    "timeout_secs": 900,
+    "max_output_bytes": 16777216
+  },
+  "stages": [
+    {
+      "id": "configure",
+      "name": "Configure (CMake)",
+      "requires": ["cmake", "ninja", "python"],
+      "run": ["cmake", "-S", "{src}", "-B", "{build}", "-G", "Ninja", "-DCMAKE_INSTALL_PREFIX={dist}/stage"],
+      "timeout_secs": 120
+    },
+    {
+      "id": "build",
+      "name": "Build (compiler outputs + Rust runtime)",
+      "requires": ["cmake", "cargo", "rustc"],
+      "run": ["cmake", "--build", "{build}"],
+      "timeout_secs": 600
+    },
+    {
+      "id": "unit",
+      "name": "Unit tests",
+      "run": ["ctest", "--test-dir", "{build}", "-L", "unit", "--output-on-failure"],
+      "requires": ["cmake"],
+      "timeout_secs": 300
+    },
+    {
+      "id": "golden",
+      "name": "Golden outputs",
+      "run": ["ctest", "--test-dir", "{build}", "-L", "golden", "--output-on-failure"],
+      "requires": ["cmake"],
+      "timeout_secs": 300
+    },
+    {
+      "id": "differential",
+      "name": "Runtime vs reference + robustness",
+      "run": ["ctest", "--test-dir", "{build}", "-L", "differential", "--output-on-failure"],
+      "requires": ["cmake"],
+      "timeout_secs": 600
+    },
+    {
+      "id": "mlir",
+      "name": "MLIR parse check (only when mlir-opt exists)",
+      "run": ["ctest", "--test-dir", "{build}", "-L", "mlir", "--no-tests=ignore", "--output-on-failure"],
+      "requires": ["cmake"],
+      "timeout_secs": 120
+    },
+    {
+      "id": "package",
+      "name": "Package (CPack TGZ + ZIP)",
+      "run": ["cpack", "--config", "{build}/CPackConfig.cmake", "-B", "{dist}/packages"],
+      "requires": ["cmake"],
+      "timeout_secs": 300
+    },
+    {
+      "id": "smoke",
+      "name": "Smoke-test the shipped package",
+      "run": ["python", "{src}/tests/smoke_package.py", "--archive-dir", "{dist}/packages", "--expect-version", "{version}"],
+      "requires": ["python"],
+      "timeout_secs": 180
+    }
+  ],
+  "reproducibility": [
+    {
+      "id": "images",
+      "name": "Compiler output (images + MLIR) is byte-identical across builds",
+      "requires": ["python"],
+      "command": ["python", "{src}/tests/repro_build.py", "{out}"]
+    }
+  ],
+  "artifacts": [
+    "{dist}/packages/tcs-toolchain-*.tar.gz",
+    "{dist}/packages/tcs-toolchain-*.zip"
+  ],
+  "gates": [
+    {
+      "id": "build-green",
+      "description": "Configure and build succeed",
+      "kind": "stages_passed",
+      "stages": ["configure", "build"]
+    },
+    {
+      "id": "tests-green",
+      "description": "Unit, golden and differential suites pass",
+      "kind": "stages_passed",
+      "stages": ["unit", "golden", "differential"]
+    },
+    {
+      "id": "zero-golden-mismatch",
+      "description": "No golden output drift",
+      "kind": "log_absent",
+      "stages": ["golden"],
+      "pattern": "GOLDEN MISMATCH"
+    },
+    {
+      "id": "images-reproducible",
+      "description": "Two builds with perturbed environment produce identical bytes",
+      "kind": "reproducible",
+      "ids": ["images"]
+    },
+    {
+      "id": "package-verified",
+      "description": "Archive builds and its contents run bit-exact",
+      "kind": "stages_passed",
+      "stages": ["package", "smoke"]
+    },
+    {
+      "id": "artifacts-present",
+      "description": "TGZ and ZIP produced",
+      "kind": "artifacts_min",
+      "value": 2
+    },
+    {
+      "id": "time-budget",
+      "description": "Whole pipeline within 15 minutes",
+      "kind": "max_duration_secs",
+      "value": 900
+    }
+  ]
+}

@@ -9,7 +9,9 @@ import {
   HardDrive,
   LayoutDashboard,
   Network,
+  PackageCheck,
   Settings,
+  SquareTerminal,
   Wrench,
 } from "lucide-react";
 import logoUrl from "../assets/rmake-logo.svg";
@@ -18,11 +20,13 @@ import type { AppView } from "../types/compiler";
 const NAV: { id: AppView; label: string; icon: typeof LayoutDashboard }[] = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
   { id: "compilers", label: "Compilers", icon: Wrench },
+  { id: "cmake-commands", label: "CMake Commands", icon: SquareTerminal },
   { id: "build-graph", label: "Build Graph", icon: GitBranch },
   { id: "build-profiler", label: "Build Profiler", icon: Flame },
   { id: "include-analyzer", label: "Include Analyzer", icon: Network },
   { id: "binary-analyzer", label: "Binary Analyzer", icon: HardDrive },
   { id: "flag-comparator", label: "Flag Comparator", icon: GitCompare },
+  { id: "release-pipeline", label: "Release Pipeline", icon: PackageCheck },
   { id: "regression", label: "Regression Tests", icon: Beaker },
   { id: "settings", label: "Settings", icon: Settings },
 ];

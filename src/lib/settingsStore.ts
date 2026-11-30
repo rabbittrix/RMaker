@@ -63,25 +63,87 @@ export const DEFAULT_SETTINGS: RMakeSettings = {
   notifyOnWarning: true,
 };
 
+/**
+ * The theme is an appearance preference, so it is persisted the moment it changes
+ * (localStorage, survives restarts) instead of waiting for the Settings "Save" button.
+ * `index.html` reads the same key before first paint so there is no dark flash.
+ */
+export const THEME_STORAGE_KEY = "rmake.theme.v1";
+
+export type ResolvedTheme = "dark" | "light";
+
+function isThemePref(v: unknown): v is SettingsTheme {
+  return v === "dark" || v === "light" || v === "system";
+}
+
+export function readStoredTheme(): SettingsTheme | null {
+  try {
+    const v = localStorage.getItem(THEME_STORAGE_KEY);
+    return isThemePref(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
 export function loadSettings(): RMakeSettings {
+  let settings: RMakeSettings = { ...DEFAULT_SETTINGS };
   try {
     const raw = sessionStorage.getItem(STORAGE_KEY);
-    if (!raw) return { ...DEFAULT_SETTINGS };
-    const parsed = JSON.parse(raw) as Partial<RMakeSettings>;
-    return { ...DEFAULT_SETTINGS, ...parsed };
+    if (raw) {
+      settings = { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<RMakeSettings>) };
+    }
   } catch {
-    return { ...DEFAULT_SETTINGS };
+    settings = { ...DEFAULT_SETTINGS };
   }
+  const storedTheme = readStoredTheme();
+  if (storedTheme) settings.theme = storedTheme;
+  if (!isThemePref(settings.theme)) settings.theme = DEFAULT_SETTINGS.theme;
+  return settings;
 }
 
 export function saveSettings(settings: RMakeSettings): void {
   sessionStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
 }
 
-export function applyThemePreference(theme: SettingsTheme): void {
+let systemQuery: MediaQueryList | null = null;
+let systemListener: (() => void) | null = null;
+
+function systemPrefersDark(): boolean {
+  return window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? true;
+}
+
+export function resolveTheme(theme: SettingsTheme): ResolvedTheme {
+  if (theme === "system") return systemPrefersDark() ? "dark" : "light";
+  return theme;
+}
+
+function paint(resolved: ResolvedTheme): void {
   const root = document.documentElement;
-  const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-  const useDark =
-    theme === "dark" || (theme === "system" && prefersDark);
-  root.style.colorScheme = useDark ? "dark" : "light";
+  root.dataset.theme = resolved;
+  root.style.colorScheme = resolved;
+}
+
+/**
+ * Applies and persists a theme preference. "system" follows the OS live: the
+ * listener is installed only while "system" is selected and removed otherwise.
+ */
+export function applyThemePreference(theme: SettingsTheme): void {
+  try {
+    localStorage.setItem(THEME_STORAGE_KEY, theme);
+  } catch {
+    /* storage unavailable: the theme still applies for this session */
+  }
+
+  if (systemQuery && systemListener) {
+    systemQuery.removeEventListener("change", systemListener);
+  }
+  systemQuery = null;
+  systemListener = null;
+
+  if (theme === "system" && window.matchMedia) {
+    systemQuery = window.matchMedia("(prefers-color-scheme: dark)");
+    systemListener = () => paint(resolveTheme("system"));
+    systemQuery.addEventListener("change", systemListener);
+  }
+  paint(resolveTheme(theme));
 }

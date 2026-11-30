@@ -1,0 +1,15 @@
+[package]
+name = "tcsrt"
+version = "0.1.0"
+edition = "2021"
+description = "TCS runtime: executes .tcsimg images on a deterministic simulator (no real accelerator)"
+authors = ["Roberto de Souza <rabbittrix@hotmail.com>"]
+license = "Apache-2.0"
+
+[dependencies]
+sha2 = "0.10"
+
+[profile.release]
+opt-level = 2
+codegen-units = 1
+panic = "abort"

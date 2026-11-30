@@ -1,0 +1,14 @@
+# Edge case: extreme literal weights and biases force i8 saturation at both
+# ends, with shift=0 so nothing is scaled back down.
+model saturate
+target tcs-sim-v0
+
+input x : i8[4]
+
+weights w : i8[4,4] = [127, 127, 127, 127, -128, -128, -128, -128, 1, 0, 0, 0, 0, 0, 0, -1]
+bias    b : i32[4]  = [1000, -1000, 0, 5]
+
+y = dense(x, w, b, shift=0)
+z = relu(y)
+
+output z

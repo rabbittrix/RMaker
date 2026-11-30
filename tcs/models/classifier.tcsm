@@ -1,0 +1,23 @@
+# 16-wide residual classifier: dense -> relu -> dense -> +skip -> relu -> dense.
+# The add/relu pair cannot fuse (producer is not a dense), which keeps the
+# optimiser honest.
+model classifier
+target tcs-sim-v0
+
+input x : i8[16]
+
+weights w1 : i8[16,16] = lcg(seed=21, range=-6..6)
+bias    b1 : i32[16]   = lcg(seed=22, range=-32..32)
+weights w2 : i8[16,16] = lcg(seed=23, range=-6..6)
+bias    b2 : i32[16]   = zeros
+weights w3 : i8[5,16]  = lcg(seed=24, range=-6..6)
+bias    b3 : i32[5]    = lcg(seed=25, range=-8..8)
+
+h1     = dense(x, w1, b1, shift=4)
+a1     = relu(h1)
+h2     = dense(a1, w2, b2, shift=4)
+r      = add(h2, x)
+a2     = relu(r)
+logits = dense(a2, w3, b3, shift=3)
+
+output logits
