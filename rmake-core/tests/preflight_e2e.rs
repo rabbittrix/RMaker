@@ -43,10 +43,14 @@ sys.exit(1 if failed else 0)
 // t0 passes even with the bug (0 - 0 == 0 + 0); t1 and t2 expose it.
 const SUITE: &str = "t0: 0 0 0\nt1: 2 3 5\nt2: 10 5 15\n";
 
+// `-B` (no bytecode) is deliberate: the bug and its fix are the same size, and Python validates a
+// .pyc by source mtime (whole seconds) + size. On a fast machine the fix lands in the same second
+// as the failing run, so a stale __pycache__/calc.pyc would keep running the OLD code and the
+// post-apply re-run would fail. A developer's PYTHONDONTWRITEBYTECODE=1 hides this locally.
 const PIPELINE: &str = r#"{
   "name": "mini",
   "stages": [
-    { "id": "test", "name": "Tests", "run": ["python", "run_tests.py"], "requires": ["python"], "timeout_secs": 60 }
+    { "id": "test", "name": "Tests", "run": ["python", "-B", "run_tests.py"], "requires": ["python"], "timeout_secs": 60 }
   ],
   "gates": [
     { "id": "tests-green", "description": "tests pass", "kind": "stages_passed", "stages": ["test"] }
