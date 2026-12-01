@@ -583,19 +583,23 @@ workflows.
 
 Releases are deliberate, owner-only and never automatic.
 
-**Cutting a release** (from `main`, as the repository owner):
+**Cutting a release** (from `main`, as the repository owner). First, always:
 
-```bash
-# 1. bump the version in package.json, src-tauri/tauri.conf.json, src-tauri/Cargo.toml, rmake-core/Cargo.toml
-# 2. commit and push to main, then tag exactly that commit
-git tag v0.2.0
-git push origin v0.2.0
-```
+1. bump the version in `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and
+   `rmake-core/Cargo.toml`, and push that to `main`.
+
+Then start it either way:
+
+- **From the browser (the visible control).** GitHub → **Actions** → **Release** → **Run
+  workflow**, branch `main`, type the version (`0.2.0`, or `0.2.0-rc1` for a pre-release). No tag
+  has to exist. This button appears only once `release.yml` is on the default branch.
+- **From a terminal.** `git tag v0.2.0` then `git push origin v0.2.0`.
 
 `.github/workflows/release.yml` then runs, in order:
 
-1. **Authorize**: refuses anyone but the repo owner, a tag that does not match all four version
-   files, or a tag that is not on `main`.
+1. **Authorize**: refuses anyone but the repo owner, a version that does not match all four
+   version files, a commit that is not on `main`, and (browser start) a version whose tag already
+   exists.
 2. **Qualification gate**: the TCS pipeline must say `READY` (deterministic engine and triage, no
    model decides this). A `NOT READY` stops the release.
 3. **Build and test on Windows and Linux**: `rmake-core` tests, then `rmake-ci` for Windows x86_64
@@ -603,14 +607,17 @@ git push origin v0.2.0
    AppImage/deb). There is no macOS build.
 4. **USB kit** (below) and `SHA256SUMS`.
 5. A **draft** release. Nothing is public until you open **Releases** and click **Publish
-   release**. Tags containing `-` (e.g. `v0.2.0-rc1`) are marked pre-release.
+   release**. Tags containing `-` (e.g. `v0.2.0-rc1`) are marked pre-release. A draft is visible
+   only to people with write access, and the **Releases** box on the repository home page keeps
+   saying "No releases published" until you publish. When started from the browser, the tag
+   does not exist until you click Publish, so it is created by you, not by the workflow.
 
 > **Verified vs not.** Verified locally: the `rmake-ci` release build, the Windows desktop build
 > (NSIS installer 2.2 MB, portable exe launches), the USB kit scripts, and the YAML of every
 > workflow. **Not yet run on GitHub**: the whole `release.yml`, and in particular the Linux
 > AppImage and the MSI, which cannot be built on this Windows machine.
-> Expect to fix small things on the first tag; push a `v0.1.1-rc1` tag to try it safely (it stays
-> a draft). **No binary is code-signed**, so Windows SmartScreen will warn. Signing needs a
+> Expect to fix small things on the first run; run it with version `0.1.1-rc1` to try it safely
+> (it stays a draft). The new browser start and its tag logic were tested only as a script here. **No binary is code-signed**, so Windows SmartScreen will warn. Signing needs a
 > code-signing certificate.
 
 ### 🔌 USB kit: detect, fix, package on a customer's machine

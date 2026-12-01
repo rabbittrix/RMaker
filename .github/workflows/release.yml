@@ -1,7 +1,10 @@
-# RMake releases are controlled, not automatic:
-#   1. Only a `vX.Y.Z` tag pushed by the repository owner starts this workflow.
-#   2. The tag must match the version in package.json, tauri.conf.json and both Cargo.toml
-#      files, and must point at a commit that is on main.
+# RMake releases are controlled, not automatic. Two ways to start one, both owner-only:
+#   A. GitHub > Actions > Release > "Run workflow", on branch main, typing the version (1.2.3).
+#      This is the visible control. No tag has to exist beforehand.
+#   B. Pushing a `vX.Y.Z` tag yourself.
+#   1. Anyone other than the repository owner is refused in the first job.
+#   2. The version must match package.json, tauri.conf.json and both Cargo.toml files, and the
+#      commit must be on main (for A, the run must be on main and the tag must not exist yet).
 #   3. The TCS validation pipeline must say READY and rmake-core tests must pass, on every OS,
 #      before the release is assembled.
 #   4. The result is a DRAFT release. Nothing is public until the owner reviews it and clicks
@@ -16,6 +19,12 @@
 name: Release
 
 on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, e.g. 0.1.1 (or 0.1.1-rc1 for a pre-release). Must equal the version in package.json, tauri.conf.json and both Cargo.toml files."
+        required: true
+        type: string
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+", "v[0-9]+.[0-9]+.[0-9]+-*"]
 
@@ -30,6 +39,8 @@ jobs:
   authorize:
     name: Authorize and check version
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.resolve.outputs.tag }}
     steps:
       - name: Only the repository owner can release
         env:
@@ -37,7 +48,7 @@ jobs:
           OWNER: ${{ github.repository_owner }}
         run: |
           if [ "$ACTOR" != "$OWNER" ]; then
-            echo "::error::Release tags may only be pushed by $OWNER (pushed by $ACTOR)."
+            echo "::error::Releases may only be started by $OWNER (started by $ACTOR)."
             exit 1
           fi
 
@@ -45,9 +56,38 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Tag matches every version file, and is on main
+      - name: Work out the tag
+        id: resolve
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
-          want="${GITHUB_REF_NAME#v}"
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+              echo "::error::Run this workflow on the main branch (it was run on $GITHUB_REF)."
+              exit 1
+            fi
+            v="${INPUT_VERSION#v}"
+            if ! printf '%s' "$v" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'; then
+              echo "::error::'$INPUT_VERSION' is not a version like 1.2.3 or 1.2.3-rc1."
+              exit 1
+            fi
+            tag="v$v"
+            if git rev-parse -q --verify "refs/tags/$tag" > /dev/null; then
+              echo "::error::Tag $tag already exists. Pick a new version."
+              exit 1
+            fi
+          else
+            tag="$GITHUB_REF_NAME"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Releasing $tag"
+
+      - name: Version files match the tag, and the commit is on main
+        env:
+          TAG: ${{ steps.resolve.outputs.tag }}
+        run: |
+          want="${TAG#v}"
           pkg=$(node -p "require('./package.json').version")
           tauri=$(node -p "require('./src-tauri/tauri.conf.json').version")
           app=$(sed -n 's/^version *= *"\(.*\)"/\1/p' src-tauri/Cargo.toml | head -n1)
@@ -55,13 +95,13 @@ jobs:
           echo "tag=$want package.json=$pkg tauri.conf.json=$tauri src-tauri=$app rmake-core=$core"
           for v in "$pkg" "$tauri" "$app" "$core"; do
             if [ "$v" != "$want" ]; then
-              echo "::error::Tag $GITHUB_REF_NAME does not match the project version files. Bump them first."
+              echo "::error::Version $TAG does not match the project version files. Bump them first."
               exit 1
             fi
           done
           git fetch origin main
           if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
-            echo "::error::$GITHUB_REF_NAME points at a commit that is not on main."
+            echo "::error::$TAG points at a commit that is not on main."
             exit 1
           fi
 
@@ -104,6 +144,8 @@ jobs:
     name: rmake-ci (${{ matrix.name }})
     needs: authorize
     runs-on: ${{ matrix.os }}
+    env:
+      TAG: ${{ needs.authorize.outputs.tag }}
     strategy:
       fail-fast: true
       matrix:
@@ -137,7 +179,7 @@ jobs:
 
       - name: Package
         run: |
-          pkg="rmake-ci-${GITHUB_REF_NAME}-${{ matrix.name }}"
+          pkg="rmake-ci-${TAG}-${{ matrix.name }}"
           mkdir "$pkg"
           cp out/rmake-ci* "$pkg/"
           cp LICENSE NOTICE README.md "$pkg/"
@@ -173,6 +215,7 @@ jobs:
           - { os: ubuntu-latest, name: linux-x86_64, args: "--bundles appimage,deb" }
           - { os: windows-latest, name: windows-x86_64, args: "--bundles nsis,msi" }
     env:
+      TAG: ${{ needs.authorize.outputs.tag }}
       APPIMAGE_EXTRACT_AND_RUN: "1" # AppImage tooling without FUSE on the runner
       NO_STRIP: "true"
     steps:
@@ -202,7 +245,7 @@ jobs:
             -exec cp {} out/ \;
           if [ "${{ runner.os }}" = "Windows" ]; then
             # Single exe that runs without installing (needs the WebView2 runtime, present on current Windows 10/11).
-            cp src-tauri/target/release/rmake.exe "out/RMake-portable-${GITHUB_REF_NAME}-windows-x86_64.exe"
+            cp src-tauri/target/release/rmake.exe "out/RMake-portable-${TAG}-windows-x86_64.exe"
           fi
           ls -la out
           [ -n "$(ls -A out)" ] || { echo "::error::No installers were produced."; exit 1; }
@@ -215,8 +258,10 @@ jobs:
 
   kit:
     name: USB kit
-    needs: cli
+    needs: [authorize, cli]
     runs-on: ubuntu-latest
+    env:
+      TAG: ${{ needs.authorize.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -225,8 +270,8 @@ jobs:
         with: { name: bin-linux-x86_64, path: bins/linux-x86_64 }
       - name: Assemble and zip
         run: |
-          sh scripts/make-usb-kit.sh "$GITHUB_REF_NAME" bins kitout
-          (cd kitout && zip -qr "rmake-usb-kit-${GITHUB_REF_NAME}.zip" "rmake-usb-kit-${GITHUB_REF_NAME}")
+          sh scripts/make-usb-kit.sh "$TAG" bins kitout
+          (cd kitout && zip -qr "rmake-usb-kit-${TAG}.zip" "rmake-usb-kit-${TAG}")
       - uses: actions/upload-artifact@v4
         with:
           name: asset-usb-kit
@@ -235,7 +280,7 @@ jobs:
 
   draft:
     name: Create DRAFT release
-    needs: [validate, cli, desktop, kit]
+    needs: [authorize, validate, cli, desktop, kit]
     runs-on: ubuntu-latest
     permissions:
       contents: write # the only job that can write; it creates a draft, never a public release
@@ -254,6 +299,8 @@ jobs:
       - name: Create the draft
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.authorize.outputs.tag }}
+          EVENT: ${{ github.event_name }}
         run: |
           cat > notes.md <<'EOF'
           **These builds are not code-signed.** Windows SmartScreen may warn.
@@ -264,7 +311,14 @@ jobs:
           - `RMake_*`, `RMake-portable-*`, `*.AppImage`, `*.deb`: desktop app
           - `rmake-usb-kit-*.zip`: copy to a USB stick; Windows and Linux launchers
           EOF
-          flags=(--draft --generate-notes --notes-file notes.md --verify-tag --title "RMake ${GITHUB_REF_NAME}")
-          case "$GITHUB_REF_NAME" in *-*) flags+=(--prerelease) ;; esac
-          gh release create "$GITHUB_REF_NAME" "${flags[@]}" dist/*
+          flags=(--draft --generate-notes --notes-file notes.md --title "RMake ${TAG}")
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            # No tag yet: the draft points at this commit, and the tag is created when the OWNER
+            # clicks "Publish release" (so the tag ruleset applies to a person, not to this bot).
+            flags+=(--target "$GITHUB_SHA")
+          else
+            flags+=(--verify-tag)
+          fi
+          case "$TAG" in *-*) flags+=(--prerelease) ;; esac
+          gh release create "$TAG" "${flags[@]}" dist/*
           echo "Draft created. Review and publish it: ${{ github.server_url }}/${{ github.repository }}/releases" >> "$GITHUB_STEP_SUMMARY"
