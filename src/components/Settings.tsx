@@ -1,3 +1,4 @@
+import { APP_VERSION_LABEL } from "../lib/appVersion";
 import { saveJsonReport } from "../lib/saveJsonReport";
 import { appInvoke, pickFile } from "../lib/tauriBridge";
 import { AnimatePresence, motion } from "framer-motion";
@@ -983,7 +984,7 @@ function AboutSection() {
         </p>
         <div className="mt-3 flex items-center justify-center gap-2">
           <span className="rounded-full border border-neon-cyan/30 bg-neon-cyan/10 px-3 py-1 font-mono text-xs text-neon-cyan">
-            v0.1.0-mvp
+            {APP_VERSION_LABEL}
           </span>
           <span className="rounded-full border border-neon-purple/30 bg-neon-purple/10 px-3 py-1 text-xs text-neon-purple">
             2026

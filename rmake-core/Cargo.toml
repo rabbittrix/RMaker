@@ -1,6 +1,6 @@
 [package]
 name = "rmake-core"
-version = "0.1.0"
+version = "0.1.1-rc1"
 description = "RMake release & validation engine: sandbox, pipelines, reproducibility, gates, release bundles, triage"
 authors = ["Roberto de Souza <rabbittrix@hotmail.com>"]
 license = "Apache-2.0"

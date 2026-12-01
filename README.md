@@ -16,7 +16,7 @@ fingerprinting — things CMake rarely surfaces, made visible in one place.
 
 **Author:** Roberto de Souza · [rabbittrix@hotmail.com](mailto:rabbittrix@hotmail.com)
 
-[![License](https://img.shields.io/badge/License-Apache%202.0%20(Restricted)-bc13fe?style=for-the-badge)](./LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.75%2B-00f3ff?style=for-the-badge&logo=rust&logoColor=white)](https://www.rust-lang.org/) [![Tauri](https://img.shields.io/badge/Tauri-2.x-00f3ff?style=for-the-badge&logo=tauri&logoColor=white)](https://tauri.app/) [![React](https://img.shields.io/badge/React-TypeScript-61dafb?style=for-the-badge&logo=react&logoColor=white)](https://react.dev/) [![Status](https://img.shields.io/badge/Status-MVP-green?style=for-the-badge)](#-roadmap) [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-gray?style=for-the-badge)](https://tauri.app/)
+[![License](https://img.shields.io/badge/License-Apache%202.0%20(Restricted)-bc13fe?style=for-the-badge)](./LICENSE) [![Rust](https://img.shields.io/badge/Rust-1.75%2B-00f3ff?style=for-the-badge&logo=rust&logoColor=white)](https://www.rust-lang.org/) [![Tauri](https://img.shields.io/badge/Tauri-2.x-00f3ff?style=for-the-badge&logo=tauri&logoColor=white)](https://tauri.app/) [![React](https://img.shields.io/badge/React-TypeScript-61dafb?style=for-the-badge&logo=react&logoColor=white)](https://react.dev/) [![Status](https://img.shields.io/badge/Status-Release%20Candidate-green?style=for-the-badge)](#-roadmap) [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-gray?style=for-the-badge)](https://tauri.app/)
 
 <br/>
 
@@ -574,8 +574,7 @@ RMake treats the **toolchain as an attack surface**:
 3. **Flag auditing** — the build graph highlights risky options (e.g. `-fno-stack-protector`,
    `-O0`, missing PIE) so they are visible before release.
 
-This is an MVP: hardening and policy enforcement will expand with real CI and enterprise
-workflows.
+Hardening and policy enforcement will keep expanding with real CI and enterprise workflows.
 
 ---
 

@@ -342,7 +342,7 @@ fn get_mock_scenarios(compiler: &str) -> Vec<BuildLogEvent> {
             BuildLogEvent {
                 timestamp: now(),
                 level: "info".into(),
-                message: "rustc 1.75.0 - Compiling rmake v0.1.0".into(),
+                message: format!("rustc 1.75.0 - Compiling rmake v{}", env!("CARGO_PKG_VERSION")),
                 source: "compiler".into(),
             },
             BuildLogEvent {

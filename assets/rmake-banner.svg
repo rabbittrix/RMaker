@@ -82,7 +82,7 @@
     <rect x="0" y="0" width="180" height="32" rx="16" fill="#0f172a" stroke="url(#neon)" stroke-width="1.5"/>
     <text x="90" y="21" font-family="'Segoe UI', 'Inter', system-ui, sans-serif"
           font-size="12" font-weight="600" fill="#00f3ff" text-anchor="middle" letter-spacing="1">
-      v0.1.0 · MVP 2026
+      v0.1.1-rc1 · 2026
     </text>
   </g>
 </svg>

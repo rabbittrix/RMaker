@@ -13,6 +13,7 @@ import {
   TrendingDown,
 } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
+import { APP_VERSION_LABEL } from "../lib/appVersion";
 import { saveJsonReport } from "../lib/saveJsonReport";
 
 interface BinarySection {
@@ -190,7 +191,7 @@ export function BinarySizeAnalyzer() {
           "rmake-binary-size-map.json",
           {
             generatedAt: new Date().toISOString(),
-            binary: "rmake v0.1.0 (release)",
+            binary: `rmake ${APP_VERSION_LABEL} (release)`,
             totalSizeBytes: totalSize,
             previousBuildSizeBytes: previousBuildSize,
             deltaBytes: bloat,
@@ -234,7 +235,7 @@ export function BinarySizeAnalyzer() {
           icon={<Package className="h-5 w-5 text-neon-cyan" />}
           label="Total Binary Size"
           value={formatBytes(totalSize)}
-          foot="rmake v0.1.0 (release)"
+          foot={`rmake ${APP_VERSION_LABEL} (release)`}
           border="border-cyan-900/30"
         />
         <StatCard
